@@ -10,7 +10,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function ActivityList({ items }: { items: ScanResult[] }) {
+export default function ActivityList({ items, highlightedId }: { items: ScanResult[]; highlightedId?: string | null }) {
   if (items.length === 0) {
     return <div className="empty">No files scanned yet. Drop something into your Downloads folder to see it here.</div>;
   }
@@ -18,7 +18,7 @@ export default function ActivityList({ items }: { items: ScanResult[] }) {
   return (
     <div className="list">
       {items.map((item) => (
-        <div className="row" key={item.id}>
+        <div className={`row${item.id === highlightedId ? ' highlighted' : ''}`} key={item.id}>
           <div className="main">
             <div className="filename">{item.fileName}</div>
             <div className="meta">

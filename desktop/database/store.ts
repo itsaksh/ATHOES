@@ -11,6 +11,7 @@ export interface AthoesSettings {
   webProtectionEnabled: boolean;
   watchedFolder: string;
   startOnLogin: boolean;
+  scanNotificationsEnabled: boolean;
 }
 
 // Shape of the pre-SQLite state.json file, kept only so a still-existing one
@@ -31,6 +32,7 @@ function defaultSettings(watchedFolder: string): AthoesSettings {
     webProtectionEnabled: true,
     watchedFolder,
     startOnLogin: false,
+    scanNotificationsEnabled: true,
   };
 }
 
@@ -54,6 +56,7 @@ interface SettingsRow {
   webProtectionEnabled: number;
   watchedFolder: string;
   startOnLogin: number;
+  scanNotificationsEnabled: number;
 }
 
 interface ScanRow {
@@ -90,6 +93,7 @@ function rowToSettings(row: SettingsRow): AthoesSettings {
     webProtectionEnabled: !!row.webProtectionEnabled,
     watchedFolder: row.watchedFolder,
     startOnLogin: !!row.startOnLogin,
+    scanNotificationsEnabled: !!row.scanNotificationsEnabled,
   };
 }
 
@@ -171,8 +175,8 @@ export class Store {
   private async seedSettings(settings: AthoesSettings): Promise<void> {
     this.db
       .prepare(
-        `INSERT INTO settings (id, protectionEnabled, realTimeProtectionEnabled, downloadProtectionEnabled, webProtectionEnabled, watchedFolder, startOnLogin)
-         VALUES (1, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO settings (id, protectionEnabled, realTimeProtectionEnabled, downloadProtectionEnabled, webProtectionEnabled, watchedFolder, startOnLogin, scanNotificationsEnabled)
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         toInt(settings.protectionEnabled),
@@ -181,6 +185,7 @@ export class Store {
         toInt(settings.webProtectionEnabled),
         settings.watchedFolder,
         toInt(settings.startOnLogin),
+        toInt(settings.scanNotificationsEnabled),
       );
   }
 
@@ -234,7 +239,7 @@ export class Store {
     const next = { ...current, ...partial };
     this.db
       .prepare(
-        `UPDATE settings SET protectionEnabled = ?, realTimeProtectionEnabled = ?, downloadProtectionEnabled = ?, webProtectionEnabled = ?, watchedFolder = ?, startOnLogin = ? WHERE id = 1`,
+        `UPDATE settings SET protectionEnabled = ?, realTimeProtectionEnabled = ?, downloadProtectionEnabled = ?, webProtectionEnabled = ?, watchedFolder = ?, startOnLogin = ?, scanNotificationsEnabled = ? WHERE id = 1`,
       )
       .run(
         toInt(next.protectionEnabled),
@@ -243,6 +248,7 @@ export class Store {
         toInt(next.webProtectionEnabled),
         next.watchedFolder,
         toInt(next.startOnLogin),
+        toInt(next.scanNotificationsEnabled),
       );
     return next;
   }

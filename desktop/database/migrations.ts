@@ -56,6 +56,13 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 2,
+    name: 'add scanNotificationsEnabled setting',
+    up(db) {
+      db.exec(`ALTER TABLE settings ADD COLUMN scanNotificationsEnabled INTEGER NOT NULL DEFAULT 1`);
+    },
+  },
 ];
 
 function runMigrations(db: DatabaseSync): void {

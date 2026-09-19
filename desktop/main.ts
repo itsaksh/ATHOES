@@ -147,7 +147,11 @@ app.whenReady().then(async () => {
 
   const watcher = new DownloadsWatcher(localStore.getSettings().watchedFolder, quarantineDir, blocklist, localStore, {
     onScan: (result) => {
-      notifyScanResult(result);
+      notifyScanResult(result, localStore.getSettings().scanNotificationsEnabled, () => {
+        mainWindow?.show();
+        mainWindow?.focus();
+        broadcast('athoes:event', { type: 'focus-scan', id: result.id });
+      });
       broadcast('athoes:event', { type: 'scan', result });
     },
     onQuarantine: (record) => {

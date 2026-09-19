@@ -12,6 +12,7 @@ interface Status {
   webProtectionEnabled: boolean;
   watchedFolder: string;
   startOnLogin: boolean;
+  scanNotificationsEnabled: boolean;
   filesScanned: number;
   threatsDetected: number;
   quarantined: number;
@@ -35,6 +36,7 @@ export default function App() {
   const [pairing, setPairing] = useState<PairingInfo | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -67,6 +69,11 @@ export default function App() {
       }
       if (event?.type === 'download-detected') {
         showToast(`Web download detected: ${event.info.filename || event.info.url}`);
+      }
+      if (event?.type === 'focus-scan') {
+        setTab('dashboard');
+        setHighlightedId(event.id);
+        setTimeout(() => setHighlightedId((current) => (current === event.id ? null : current)), 4000);
       }
     });
 
@@ -160,7 +167,7 @@ export default function App() {
                   {scanning ? 'Scanning…' : 'Scan a file'}
                 </button>
               </div>
-              <ActivityList items={activity} />
+              <ActivityList items={activity} highlightedId={highlightedId} />
             </div>
 
             <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>{status.disclaimer}</p>
@@ -203,6 +210,13 @@ export default function App() {
                 description="Let the Chrome extension block known-malicious sites."
                 checked={status.webProtectionEnabled}
                 onChange={(v) => updateSetting('webProtectionEnabled', v)}
+                disabled={!status.protectionEnabled}
+              />
+              <Toggle
+                label="Scan result notifications"
+                description="Show a Windows notification after each automatic scan finishes."
+                checked={status.scanNotificationsEnabled}
+                onChange={(v) => updateSetting('scanNotificationsEnabled', v)}
                 disabled={!status.protectionEnabled}
               />
             </div>

@@ -64,6 +64,9 @@ export const RULE_CATALOGUE: Readonly<Record<string, RuleDefinition>> = Object.f
   // --- Medium (was severity 'warning') -------------------------------------
   'pe-suspicious-imports': medium(EvidenceSource.PE),
   'macro-enabled-document': medium(EvidenceSource.HEURISTIC),
+  // Phase 4: a hash an indicator classifies as suspicious rather than
+  // malicious. Deliberately NOT confirmed - it should need corroboration.
+  'threat-intel-suspicious-hash': medium(EvidenceSource.HASH),
 
   // --- Weak (was severity 'warning') ---------------------------------------
   'executable-extension': weak(EvidenceSource.FILENAME),

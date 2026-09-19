@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { assessFile } from '../scanner/riskEngine';
 import { moveToQuarantine } from '../scanner/quarantine';
-import type { Blocklist } from '../scanner/blocklist';
+import type { ThreatIntelSource } from '../intel/types';
 import type { Store } from '../database/store';
 import type { ScanResult, QuarantineRecord } from '../scanner/types';
 
@@ -22,7 +22,7 @@ export class DownloadsWatcher {
   constructor(
     private watchDir: string,
     private readonly quarantineDir: string,
-    private readonly blocklist: Blocklist,
+    private readonly intel: ThreatIntelSource,
     private readonly store: Store,
     private readonly callbacks: WatcherCallbacks,
   ) {}
@@ -105,7 +105,7 @@ export class DownloadsWatcher {
   /** Exposed so a manual "scan now" and the watcher share one code path. */
   async handleNewFile(filePath: string): Promise<ScanResult> {
     const settings = this.store.getSettings();
-    const assessment = await assessFile(filePath, this.blocklist);
+    const assessment = await assessFile(filePath, this.intel);
     const id = randomUUID();
     const scannedAt = new Date().toISOString();
 

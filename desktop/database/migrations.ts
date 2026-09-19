@@ -76,7 +76,45 @@ const MIGRATIONS: Migration[] = [
       db.exec(`CREATE INDEX IF NOT EXISTS idx_scans_riskLevel ON scans(riskLevel)`);
     },
   },
+  {
+    version: 4,
+    name: 'add Phase 4 local threat-intelligence indicators',
+    up(db) {
+      // Purely additive: a new table alongside settings/scans/quarantine.
+      // Nothing existing is read, rewritten or dropped.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS threat_indicators (
+          id TEXT PRIMARY KEY,
+          type TEXT NOT NULL,
+          value TEXT NOT NULL,
+          classification TEXT NOT NULL,
+          source TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 1,
+          createdAt TEXT NOT NULL,
+          updatedAt TEXT NOT NULL
+        );
+
+        -- The lookup path. Every hash and domain query is an indexed point
+        -- lookup on (type, value); nothing ever scans the table.
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_threat_indicators_type_value
+          ON threat_indicators(type, value);
+        CREATE INDEX IF NOT EXISTS idx_threat_indicators_enabled
+          ON threat_indicators(type, enabled);
+      `);
+    },
+  },
 ];
+
+/**
+ * Highest migration version this build ships. Exported so tests can assert
+ * "the schema is fully migrated" without hard-coding a number that has to be
+ * bumped by hand every phase.
+ */
+export const LATEST_SCHEMA_VERSION = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0);
+
+/** Every migration version this build ships, ascending. */
+export const ALL_SCHEMA_VERSIONS = MIGRATIONS.map((m) => m.version).sort((a, b) => a - b);
 
 function runMigrations(db: DatabaseSync): void {
   db.exec(

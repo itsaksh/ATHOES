@@ -1,7 +1,7 @@
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http';
 import { randomUUID } from 'crypto';
 import type { PairingToken } from './token';
-import type { Blocklist } from '../scanner/blocklist';
+import type { ThreatIntelSource } from '../intel/types';
 import type { Store } from '../database/store';
 import { checkUrl } from '../scanner/urlScanner';
 import { restoreFromQuarantine, deleteQuarantined } from '../scanner/quarantine';
@@ -21,10 +21,12 @@ export function webProtectionActive(store: Store): boolean {
 
 export interface ServerDeps {
   token: PairingToken;
-  blocklist: Blocklist;
+  blocklist: ThreatIntelSource;
   store: Store;
   watcher?: DownloadsWatcher;
   onDownloadDetected?: (info: { url: string; filename: string }) => void;
+  /** Indicator counts for the authenticated status endpoint. */
+  intelStats?: () => { sha256: number; domain: number; total: number };
 }
 
 function send(res: ServerResponse, status: number, body: unknown, origin: string | undefined): void {
@@ -133,6 +135,15 @@ export function createApiServer(deps: ServerDeps): Server {
         };
         deps.onDownloadDetected?.(info);
         send(res, 202, { received: true }, origin);
+        return;
+      }
+
+      // Phase 4, additive and read-only: how many local indicators are
+      // loaded. Counts only - never the indicator values themselves, and
+      // behind the same pairing-token auth as every other route.
+      if (req.method === 'GET' && url.pathname === '/api/intel/stats') {
+        const stats = deps.intelStats?.() ?? { sha256: 0, domain: 0, total: 0 };
+        send(res, 200, { ...stats, seedOnly: true }, origin);
         return;
       }
 

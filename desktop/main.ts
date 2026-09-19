@@ -8,7 +8,8 @@ import { registerSettingsHandlers, reconcileWatcher } from './ipc/settingsHandle
 import { registerPairingHandlers } from './ipc/pairingHandlers';
 import { registerScanHandlers } from './ipc/scanHandlers';
 
-import { Blocklist } from './scanner/blocklist';
+import { ThreatIntel } from './intel/threatIntel';
+import { seedThreatIntel } from './intel/seed';
 import { Store } from './database/store';
 import { PairingToken } from './api/token';
 import { DownloadsWatcher } from './watcher/downloadsWatcher';
@@ -124,15 +125,23 @@ app.whenReady().then(async () => {
   const downloadsDir = app.getPath('downloads');
   const quarantineDir = path.join(dataDir, 'quarantine');
 
-  const blocklist = new Blocklist(
-    path.join(dataDir, 'hash-blocklist.json'),
-    path.join(dataDir, 'domain-blocklist.json'),
-  );
-  await blocklist.load();
-
   const localStore = new Store(dataDir, downloadsDir);
   await localStore.load();
   store = localStore;
+
+  // Local threat intelligence shares the app's single SQLite connection and
+  // migration history — no second database, no new native dependency. The
+  // JSON blocklists are now seed input rather than the lookup path.
+  const blocklist = new ThreatIntel(localStore.getDatabaseHandle());
+  const seeded = await seedThreatIntel(
+    blocklist,
+    path.join(dataDir, 'hash-blocklist.json'),
+    path.join(dataDir, 'domain-blocklist.json'),
+  );
+  console.log(
+    `[ATHOES] local threat intelligence ready — ${blocklist.count()} indicators ` +
+      `(${seeded.builtIn} built-in added, ${seeded.imported} imported this run)`,
+  );
 
   if (app.isPackaged) {
     app.setLoginItemSettings({ openAtLogin: localStore.getSettings().startOnLogin });
@@ -171,7 +180,14 @@ app.whenReady().then(async () => {
       notifyUrlBlocked(result.hostname);
     }
   };
-  const apiServer = createApiServer({ token, blocklist, store: localStore, watcher, onDownloadDetected });
+  const apiServer = createApiServer({
+    token,
+    blocklist,
+    store: localStore,
+    watcher,
+    onDownloadDetected,
+    intelStats: () => blocklist.stats(),
+  });
   // Retry on the SAME server instance — building a second one here left the
   // first allocated and unreferenced for the lifetime of the app.
   const boundPort = await listen(apiServer, API_PORT).catch(async (err) => {

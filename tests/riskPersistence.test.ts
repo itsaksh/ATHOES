@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import * as path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../desktop/database/store';
-import { openDatabase } from '../desktop/database/migrations';
+import { openDatabase, ALL_SCHEMA_VERSIONS, LATEST_SCHEMA_VERSION } from '../desktop/database/migrations';
 import { Confidence, RiskLevel } from '../desktop/risk/types';
 import type { ScanResult } from '../desktop/scanner/types';
 
@@ -168,7 +168,10 @@ describe('migration v3', () => {
       const versions = (db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as {
         version: number;
       }[]).map((r) => r.version);
-      expect(versions).toEqual([1, 2, 3]);
+      // Derived, not literal: adding a migration in a later phase should not
+      // break this test, only a missing or out-of-order one should.
+      expect(versions).toEqual(ALL_SCHEMA_VERSIONS);
+      expect(versions).toContain(3); // the Phase 3 risk columns specifically
     } finally {
       db.close();
     }
@@ -183,7 +186,7 @@ describe('migration v3', () => {
     const second = openDatabase(dbPath);
     try {
       const versions = (second.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]).length;
-      expect(versions).toBe(3);
+      expect(versions).toBe(LATEST_SCHEMA_VERSION);
       const rows = second.prepare('SELECT COUNT(*) AS n FROM scans').get() as { n: number };
       expect(rows.n).toBe(1);
     } finally {

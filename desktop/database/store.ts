@@ -364,6 +364,18 @@ export class Store {
     this.db.prepare('DELETE FROM quarantine WHERE id = ?').run(id);
   }
 
+  /**
+   * The underlying SQLite handle, so main-process subsystems (the Phase 4
+   * threat-intelligence store) can share one connection and one migration
+   * history instead of opening a second one.
+   *
+   * Main process only. The renderer never receives this — it reaches data
+   * exclusively through the allowlisted IPC channels in preload.ts.
+   */
+  getDatabaseHandle(): DatabaseSync {
+    return this.db;
+  }
+
   /** Releases the underlying SQLite file handle — call on app quit and in test teardown. */
   close(): void {
     this.db.close();

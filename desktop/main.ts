@@ -4,7 +4,7 @@ import { copyFile, mkdir, access } from 'fs/promises';
 
 import { registerStatusHandlers } from './ipc/statusHandlers';
 import { registerQuarantineHandlers } from './ipc/quarantineHandlers';
-import { registerSettingsHandlers } from './ipc/settingsHandlers';
+import { registerSettingsHandlers, reconcileWatcher } from './ipc/settingsHandlers';
 import { registerPairingHandlers } from './ipc/pairingHandlers';
 import { registerScanHandlers } from './ipc/scanHandlers';
 
@@ -12,7 +12,7 @@ import { Blocklist } from './scanner/blocklist';
 import { Store } from './database/store';
 import { PairingToken } from './api/token';
 import { DownloadsWatcher } from './watcher/downloadsWatcher';
-import { createApiServer, listen } from './api/server';
+import { createApiServer, listen, webProtectionActive } from './api/server';
 import { notifyScanResult, notifyUrlBlocked } from './notifications/notify';
 import { createTray } from './tray';
 import { checkUrl } from './scanner/urlScanner';
@@ -159,21 +159,24 @@ app.whenReady().then(async () => {
     },
   });
 
-  if (localStore.getSettings().protectionEnabled && localStore.getSettings().realTimeProtectionEnabled) {
-    await watcher.start();
-  }
+  // Single source of truth for "should the watcher be running" — the same
+  // function the settings handler calls when the user flips a toggle.
+  await reconcileWatcher(localStore, watcher);
 
   const onDownloadDetected = (info: { url: string; filename: string }) => {
     broadcast('athoes:event', { type: 'download-detected', info });
+    if (!webProtectionActive(localStore)) return;
     const result = checkUrl(info.url, blocklist);
     if (result.blocked && result.hostname) {
       notifyUrlBlocked(result.hostname);
     }
   };
   const apiServer = createApiServer({ token, blocklist, store: localStore, watcher, onDownloadDetected });
+  // Retry on the SAME server instance — building a second one here left the
+  // first allocated and unreferenced for the lifetime of the app.
   const boundPort = await listen(apiServer, API_PORT).catch(async (err) => {
     console.error('[ATHOES] failed to bind primary API port, retrying on an ephemeral port', err);
-    return listen(createApiServer({ token, blocklist, store: localStore, watcher, onDownloadDetected }), 0);
+    return listen(apiServer, 0);
   });
   console.log(`[ATHOES] localhost API listening on 127.0.0.1:${boundPort}`);
 
@@ -200,8 +203,8 @@ app.whenReady().then(async () => {
     }
   });
 
-  if (Notification.isSupported() && localStore.getSettings().protectionEnabled) {
-    console.log('[ATHOES] real-time protection active, watching', downloadsDir);
+  if (Notification.isSupported() && watcher.isRunning()) {
+    console.log('[ATHOES] real-time protection active, watching', watcher.getWatchDir());
   }
 });
 

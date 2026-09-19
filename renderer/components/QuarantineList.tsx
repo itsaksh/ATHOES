@@ -26,7 +26,16 @@ export default function QuarantineList({ items, onRestore, onDelete }: Props) {
             <button className="action" onClick={() => onRestore(item.id)}>
               Restore
             </button>
-            <button className="action danger" onClick={() => onDelete(item.id)}>
+            <button
+              className="action danger"
+              onClick={() => {
+                // Deleting erases the quarantined file from disk with no undo,
+                // and it sat one misclick away from the Restore button.
+                if (window.confirm(`Permanently delete "${item.fileName}"? This cannot be undone.`)) {
+                  onDelete(item.id);
+                }
+              }}
+            >
               Delete
             </button>
           </div>

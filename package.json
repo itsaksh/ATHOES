@@ -1,6 +1,6 @@
 {
   "name": "athoes",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "Local Windows security app: Downloads folder scanning, quarantine, and a Chrome extension for basic web protection.",
   "main": "dist/desktop/main.js",
   "scripts": {

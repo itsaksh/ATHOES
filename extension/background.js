@@ -28,10 +28,23 @@ function hostMatchesBlocklist(hostname, domains) {
 async function refreshBlocklist() {
   try {
     const data = await apiFetch('/api/blocklist/domains');
-    await chrome.storage.local.set({ athoesDomains: data.domains, athoesConnected: true, athoesLastSync: Date.now() });
+    // The desktop app already serves an empty list when web protection is
+    // off; storing the flag too lets the popup say why nothing is blocked.
+    await chrome.storage.local.set({
+      athoesDomains: data.domains,
+      athoesWebProtectionEnabled: data.webProtectionEnabled !== false,
+      athoesConnected: true,
+      athoesLastSync: Date.now(),
+    });
   } catch (err) {
     await chrome.storage.local.set({ athoesConnected: false });
   }
+}
+
+/** Web protection must be on locally before this extension blocks anything. */
+async function webProtectionEnabled() {
+  const { athoesWebProtectionEnabled } = await chrome.storage.local.get(['athoesWebProtectionEnabled']);
+  return athoesWebProtectionEnabled !== false;
 }
 
 async function recordBlock(hostname) {
@@ -45,6 +58,7 @@ async function recordBlock(hostname) {
 
 chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   if (details.frameId !== 0) return; // main frame only
+  if (!(await webProtectionEnabled())) return;
 
   let hostname;
   try {
@@ -83,7 +97,8 @@ chrome.downloads.onCreated.addListener(async (item) => {
   }
 
   const { athoesDomains = [] } = await chrome.storage.local.get(['athoesDomains']);
-  const match = hostname ? hostMatchesBlocklist(hostname, athoesDomains) : null;
+  const protectionOn = await webProtectionEnabled();
+  const match = protectionOn && hostname ? hostMatchesBlocklist(hostname, athoesDomains) : null;
 
   if (match) {
     try {

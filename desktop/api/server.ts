@@ -9,6 +9,16 @@ import type { DownloadsWatcher } from '../watcher/downloadsWatcher';
 
 export const API_HOST = '127.0.0.1';
 
+/**
+ * Web protection is the master switch AND the web-protection toggle. Both the
+ * blocklist feed and the URL check consult this, so turning the setting off
+ * actually stops the extension blocking instead of only relabelling a pill.
+ */
+export function webProtectionActive(store: Store): boolean {
+  const settings = store.getSettings();
+  return settings.protectionEnabled && settings.webProtectionEnabled;
+}
+
 export interface ServerDeps {
   token: PairingToken;
   blocklist: Blocklist;
@@ -87,13 +97,30 @@ export function createApiServer(deps: ServerDeps): Server {
       }
 
       if (req.method === 'GET' && url.pathname === '/api/blocklist/domains') {
-        send(res, 200, { domains: blocklist.listDomains().map((d) => d.domain) }, origin);
+        // When web protection is off, serve an EMPTY list rather than relying
+        // on the extension to honor the flag. An older or stale extension
+        // then has nothing to block with, so the setting takes effect either
+        // way. The flag is included so the popup can explain why.
+        const enabled = webProtectionActive(store);
+        send(
+          res,
+          200,
+          {
+            domains: enabled ? blocklist.listDomains().map((d) => d.domain) : [],
+            webProtectionEnabled: enabled,
+          },
+          origin,
+        );
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/check-url') {
         const body = await readJsonBody(req);
         const targetUrl = typeof body.url === 'string' ? body.url : '';
+        if (!webProtectionActive(store)) {
+          send(res, 200, { blocked: false, hostname: null, label: null }, origin);
+          return;
+        }
         send(res, 200, checkUrl(targetUrl, blocklist), origin);
         return;
       }

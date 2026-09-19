@@ -48,11 +48,28 @@ export class ScanNotificationDeduper {
     return `${result.filePath}:${result.sha256}:${result.verdict}`;
   }
 
+  /**
+   * Drops entries that are already past their suppression window. ATHOES runs
+   * in the tray for days at a time, and without this the map grew by one
+   * permanent entry per distinct file ever scanned.
+   */
+  private prune(now: number): void {
+    for (const [key, shownAt] of this.lastShown) {
+      if (now - shownAt >= this.ttlMs) this.lastShown.delete(key);
+    }
+  }
+
   shouldNotify(key: string, now: number = Date.now()): boolean {
+    this.prune(now);
     const last = this.lastShown.get(key);
     if (last !== undefined && now - last < this.ttlMs) return false;
     this.lastShown.set(key, now);
     return true;
+  }
+
+  /** Number of live suppression entries — exposed so tests can assert pruning. */
+  get size(): number {
+    return this.lastShown.size;
   }
 }
 

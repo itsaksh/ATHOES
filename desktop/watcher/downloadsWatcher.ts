@@ -35,7 +35,10 @@ export class DownloadsWatcher {
    * await this before writing.
    */
   async start(): Promise<void> {
-    this.stop();
+    // Await the previous watcher's teardown before building a new one, so a
+    // rapid stop/start (toggling real-time protection, changing the watched
+    // folder) can't leave two chokidar instances briefly watching at once.
+    await this.closeWatcher();
     // chokidar ships ESM-only; a dynamic import keeps this file CommonJS
     // (required for the Electron main process) while still consuming it.
     const { watch } = await import('chokidar');
@@ -65,8 +68,18 @@ export class DownloadsWatcher {
   }
 
   stop(): void {
-    this.watcher?.close();
+    void this.closeWatcher();
+  }
+
+  private async closeWatcher(): Promise<void> {
+    const existing = this.watcher;
     this.watcher = null;
+    if (existing) await existing.close();
+  }
+
+  /** True while a chokidar watcher is actually attached to the watched folder. */
+  isRunning(): boolean {
+    return this.watcher !== null;
   }
 
   getWatchDir(): string {

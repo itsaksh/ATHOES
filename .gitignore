@@ -16,5 +16,5 @@ desktop/data/pairing-token.txt
 desktop/data/quarantine/
 release/
 
-# stray manual-test artifact (EICAR test file left at repo root)
+# guard against re-committing the EICAR manual-test artifact at the repo root
 /UsersakshaDownloadsathoes-eicar-real.com

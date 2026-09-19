@@ -1,0 +1,37 @@
+appId: com.athoes.app
+productName: ATHOES
+copyright: Copyright © 2026 ATHOES
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/desktop/**/*
+  - dist/renderer/**/*
+  - package.json
+
+extraResources:
+  - from: desktop/data
+    to: seed-data
+    filter:
+      - hash-blocklist.json
+      - domain-blocklist.json
+
+asar: true
+
+win:
+  target: nsis
+  icon: build/icon.ico
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: ATHOES
+  artifactName: ATHOES-Setup.exe
+  uninstallDisplayName: ATHOES
+
+publish: null

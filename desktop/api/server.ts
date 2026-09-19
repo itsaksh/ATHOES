@@ -1,0 +1,166 @@
+import { createServer, IncomingMessage, ServerResponse, Server } from 'http';
+import { randomUUID } from 'crypto';
+import type { PairingToken } from './token';
+import type { Blocklist } from '../scanner/blocklist';
+import type { Store } from '../database/store';
+import { checkUrl } from '../scanner/urlScanner';
+import { restoreFromQuarantine, deleteQuarantined } from '../scanner/quarantine';
+import type { DownloadsWatcher } from '../watcher/downloadsWatcher';
+
+export const API_HOST = '127.0.0.1';
+
+export interface ServerDeps {
+  token: PairingToken;
+  blocklist: Blocklist;
+  store: Store;
+  watcher?: DownloadsWatcher;
+  onDownloadDetected?: (info: { url: string; filename: string }) => void;
+}
+
+function send(res: ServerResponse, status: number, body: unknown, origin: string | undefined): void {
+  const json = JSON.stringify(body);
+  if (origin && origin.startsWith('chrome-extension://')) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(json);
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > 64 * 1024) throw new Error('body too large');
+    chunks.push(chunk as Buffer);
+  }
+  if (chunks.length === 0) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function isAuthorized(req: IncomingMessage, token: PairingToken): boolean {
+  const header = req.headers['x-athoes-token'];
+  const presented = Array.isArray(header) ? header[0] : header;
+  return typeof presented === 'string' && presented.length > 0 && presented === token.get();
+}
+
+export function createApiServer(deps: ServerDeps): Server {
+  const { token, blocklist, store } = deps;
+
+  return createServer(async (req, res) => {
+    const origin = req.headers.origin;
+
+    // Only local Chrome-extension origins are allowed cross-origin access.
+    if (req.method === 'OPTIONS') {
+      if (origin && origin.startsWith('chrome-extension://')) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Athoes-Token');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const url = new URL(req.url ?? '/', `http://${API_HOST}`);
+
+    try {
+      // Unauthenticated health probe — deliberately returns nothing sensitive.
+      if (req.method === 'GET' && url.pathname === '/api/health') {
+        send(res, 200, { ok: true }, origin);
+        return;
+      }
+
+      if (!isAuthorized(req, token)) {
+        send(res, 401, { error: 'unauthorized' }, origin);
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/status') {
+        send(res, 200, store.getStatus(), origin);
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/blocklist/domains') {
+        send(res, 200, { domains: blocklist.listDomains().map((d) => d.domain) }, origin);
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/check-url') {
+        const body = await readJsonBody(req);
+        const targetUrl = typeof body.url === 'string' ? body.url : '';
+        send(res, 200, checkUrl(targetUrl, blocklist), origin);
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/download-detected') {
+        const body = await readJsonBody(req);
+        const info = {
+          url: typeof body.url === 'string' ? body.url : '',
+          filename: typeof body.filename === 'string' ? body.filename : '',
+        };
+        deps.onDownloadDetected?.(info);
+        send(res, 202, { received: true }, origin);
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/activity') {
+        const limit = Number(url.searchParams.get('limit') ?? '50');
+        send(res, 200, { activity: store.getRecentActivity(Number.isFinite(limit) ? limit : 50) }, origin);
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/quarantine') {
+        send(res, 200, { quarantine: store.getQuarantineList() }, origin);
+        return;
+      }
+
+      const restoreMatch = url.pathname.match(/^\/api\/quarantine\/([\w-]+)\/restore$/);
+      if (req.method === 'POST' && restoreMatch) {
+        const record = store.getQuarantineRecord(restoreMatch[1]);
+        if (!record || record.restored) {
+          send(res, 404, { error: 'not found' }, origin);
+          return;
+        }
+        deps.watcher?.suppressNextScan(record.originalPath);
+        await restoreFromQuarantine(record.quarantinePath, record.originalPath);
+        store.markRestored(record.id);
+        send(res, 200, { restored: true }, origin);
+        return;
+      }
+
+      const deleteMatch = url.pathname.match(/^\/api\/quarantine\/([\w-]+)\/delete$/);
+      if (req.method === 'POST' && deleteMatch) {
+        const record = store.getQuarantineRecord(deleteMatch[1]);
+        if (!record) {
+          send(res, 404, { error: 'not found' }, origin);
+          return;
+        }
+        if (!record.restored) await deleteQuarantined(record.quarantinePath);
+        store.removeQuarantineRecord(record.id);
+        send(res, 200, { deleted: true }, origin);
+        return;
+      }
+
+      send(res, 404, { error: 'not found' }, origin);
+    } catch (err) {
+      console.error('[ATHOES api] request failed', err);
+      send(res, 500, { error: 'internal error', id: randomUUID() }, origin);
+    }
+  });
+}
+
+export function listen(server: Server, port: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, API_HOST, () => {
+      const addr = server.address();
+      resolve(typeof addr === 'object' && addr ? addr.port : port);
+    });
+  });
+}

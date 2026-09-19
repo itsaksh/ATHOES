@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>ATHOES</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <img src="icons/icon-48.png" width="20" height="20" alt="" />
+      <span class="title">ATHOES</span>
+      <span id="statusPill" class="pill">Checking…</span>
+    </header>
+
+    <main id="pairView" class="view" hidden>
+      <p class="hint">
+        Not paired with the ATHOES desktop app yet. Open the ATHOES dashboard → Settings → Chrome extension
+        pairing, then paste the token below.
+      </p>
+      <label class="field-label" for="portInput">Local API port</label>
+      <input id="portInput" type="number" value="8765" />
+      <label class="field-label" for="tokenInput">Pairing token</label>
+      <input id="tokenInput" type="text" placeholder="paste token here" autocomplete="off" />
+      <button id="pairButton" class="primary">Pair</button>
+      <p id="pairError" class="error" hidden></p>
+    </main>
+
+    <main id="offlineView" class="view" hidden>
+      <p class="hint">Paired, but the ATHOES desktop app isn't responding on port <span id="offlinePort"></span>.</p>
+      <p class="hint">Make sure ATHOES is running, then retry.</p>
+      <button id="retryButton" class="primary">Retry</button>
+      <button id="unpairFromOffline" class="secondary">Unpair</button>
+    </main>
+
+    <main id="connectedView" class="view" hidden>
+      <section class="stats">
+        <div class="stat"><span id="filesScanned" class="stat-value">0</span><span class="stat-label">Scanned</span></div>
+        <div class="stat"><span id="threatsDetected" class="stat-value">0</span><span class="stat-label">Threats</span></div>
+        <div class="stat"><span id="quarantined" class="stat-value">0</span><span class="stat-label">Quarantined</span></div>
+        <div class="stat"><span id="sitesBlocked" class="stat-value">0</span><span class="stat-label">Sites blocked</span></div>
+      </section>
+
+      <h3 class="section-title">Recently blocked</h3>
+      <ul id="recentList" class="recent-list"></ul>
+      <p id="recentEmpty" class="hint" hidden>No sites blocked yet.</p>
+
+      <button id="unpairButton" class="secondary">Unpair extension</button>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

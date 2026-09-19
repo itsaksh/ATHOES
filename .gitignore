@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-renderer/
+*.log
+.DS_Store
+Thumbs.db
+
+# ATHOES runtime data (never commit real quarantine/scan data, tokens, or scan history)
+.athoes-data/
+quarantine/
+desktop/data/state.json
+desktop/data/pairing-token.txt
+desktop/data/quarantine/
+release/
+
+# stray manual-test artifact (EICAR test file left at repo root)
+/UsersakshaDownloadsathoes-eicar-real.com

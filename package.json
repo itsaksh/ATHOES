@@ -1,0 +1,42 @@
+{
+  "name": "athoes",
+  "version": "1.0.0",
+  "description": "Local Windows security app: Downloads folder scanning, quarantine, and a Chrome extension for basic web protection.",
+  "main": "dist/desktop/main.js",
+  "scripts": {
+    "dev:renderer": "vite",
+    "dev:main": "tsc -p desktop/tsconfig.json --watch --preserveWatchOutput",
+    "dev:electron": "wait-on tcp:5173 dist/desktop/main.js && electron . --devtools",
+    "dev": "concurrently -k -n RENDERER,MAIN,ELECTRON -c blue,green,magenta \"npm:dev:renderer\" \"npm:dev:main\" \"npm:dev:electron\"",
+    "copy:assets": "node -e \"require('fs').cpSync('desktop/assets','dist/desktop/assets',{recursive:true})\"",
+    "build:main": "tsc -p desktop/tsconfig.json && npm run copy:assets",
+    "build:renderer": "vite build",
+    "build": "npm run build:main && npm run build:renderer",
+    "start": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [],
+  "author": "ATHOES",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "chokidar": "^5.0.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "concurrently": "^10.0.5",
+    "electron": "^44.4.3",
+    "electron-builder": "^26.15.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0",
+    "vitest": "^5.0.1",
+    "wait-on": "^9.1.0"
+  }
+}

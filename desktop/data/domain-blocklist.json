@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "domain": "malware.testing.google.test",
+      "label": "Google Safe Browsing test domain (safe to visit, used to verify blocking works)",
+      "addedAt": "2026-09-19T00:00:00.000Z"
+    },
+    {
+      "domain": "athoes-test-malware.invalid",
+      "label": "ATHOES self-test placeholder domain",
+      "addedAt": "2026-09-19T00:00:00.000Z"
+    }
+  ]
+}

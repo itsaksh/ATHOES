@@ -1,0 +1,208 @@
+import { app, BrowserWindow, ipcMain, Notification } from 'electron';
+import * as path from 'path';
+import { copyFile, mkdir, access } from 'fs/promises';
+
+import { registerStatusHandlers } from './ipc/statusHandlers';
+import { registerQuarantineHandlers } from './ipc/quarantineHandlers';
+import { registerSettingsHandlers } from './ipc/settingsHandlers';
+import { registerPairingHandlers } from './ipc/pairingHandlers';
+import { registerScanHandlers } from './ipc/scanHandlers';
+
+import { Blocklist } from './scanner/blocklist';
+import { Store } from './database/store';
+import { PairingToken } from './api/token';
+import { DownloadsWatcher } from './watcher/downloadsWatcher';
+import { createApiServer, listen } from './api/server';
+import { notifyScanResult, notifyUrlBlocked } from './notifications/notify';
+import { createTray } from './tray';
+import { checkUrl } from './scanner/urlScanner';
+import { initLogger } from './logger';
+
+// Electron defaults app.getPath('userData') etc. to package.json's lowercase
+// "name" unless overridden — set the display name so installed data lives
+// under a properly-cased %APPDATA%\ATHOES instead of %APPDATA%\athoes.
+app.setName('ATHOES');
+
+const isDev = !app.isPackaged;
+const API_PORT = 8765;
+
+let mainWindow: BrowserWindow | null = null;
+let isQuitting = false;
+
+// Only one ATHOES instance should ever watch Downloads / hold the API port
+// at a time — a second launch (Start Menu, startup + manual open) just
+// raises the existing window instead of spawning a competing instance.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
+function getDataDir(): string {
+  // Dev mode always runs with cwd = project root (npm run dev / electron .),
+  // so read/write the source desktop/data folder directly rather than dist/.
+  return isDev ? path.join(process.cwd(), 'desktop', 'data') : app.getPath('userData');
+}
+
+async function fileExists(p: string): Promise<boolean> {
+  try {
+    await access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** In a packaged build, seed the user's blocklist files from the bundled defaults on first run. */
+async function seedBlocklists(dataDir: string): Promise<void> {
+  if (isDev) return;
+  const seedDir = path.join(process.resourcesPath, 'seed-data');
+  await mkdir(dataDir, { recursive: true });
+  for (const file of ['hash-blocklist.json', 'domain-blocklist.json']) {
+    const dest = path.join(dataDir, file);
+    if (!(await fileExists(dest)) && (await fileExists(path.join(seedDir, file)))) {
+      await copyFile(path.join(seedDir, file), dest);
+    }
+  }
+}
+
+function createMainWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1080,
+    height: 720,
+    minWidth: 860,
+    minHeight: 600,
+    title: 'ATHOES',
+    backgroundColor: '#f5f7fa',
+    icon: path.join(__dirname, 'assets', 'icon-256.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  win.setMenuBarVisibility(false);
+
+  if (isDev) {
+    win.loadURL('http://localhost:5173');
+    if (process.argv.includes('--devtools')) {
+      win.webContents.openDevTools({ mode: 'detach' });
+    }
+  } else {
+    win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  }
+
+  // Keep ATHOES running in the tray instead of quitting when the window closes.
+  win.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
+  return win;
+}
+
+app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
+
+  const dataDir = getDataDir();
+  await initLogger(path.join(dataDir, 'logs'));
+  console.log('[ATHOES] starting, packaged =', app.isPackaged, 'dataDir =', dataDir);
+  await seedBlocklists(dataDir);
+
+  const downloadsDir = app.getPath('downloads');
+  const quarantineDir = path.join(dataDir, 'quarantine');
+
+  const blocklist = new Blocklist(
+    path.join(dataDir, 'hash-blocklist.json'),
+    path.join(dataDir, 'domain-blocklist.json'),
+  );
+  await blocklist.load();
+
+  const store = new Store(dataDir, downloadsDir);
+  await store.load();
+
+  if (app.isPackaged) {
+    app.setLoginItemSettings({ openAtLogin: store.getSettings().startOnLogin });
+  }
+
+  const token = new PairingToken(dataDir);
+  await token.load();
+
+  const broadcast = (channel: string, payload: unknown) => {
+    mainWindow?.webContents.send(channel, payload);
+  };
+
+  const watcher = new DownloadsWatcher(store.getSettings().watchedFolder, quarantineDir, blocklist, store, {
+    onScan: (result) => {
+      notifyScanResult(result);
+      broadcast('athoes:event', { type: 'scan', result });
+    },
+    onQuarantine: (record) => {
+      broadcast('athoes:event', { type: 'quarantine', record });
+    },
+  });
+
+  if (store.getSettings().protectionEnabled && store.getSettings().realTimeProtectionEnabled) {
+    await watcher.start();
+  }
+
+  const onDownloadDetected = (info: { url: string; filename: string }) => {
+    broadcast('athoes:event', { type: 'download-detected', info });
+    const result = checkUrl(info.url, blocklist);
+    if (result.blocked && result.hostname) {
+      notifyUrlBlocked(result.hostname);
+    }
+  };
+  const apiServer = createApiServer({ token, blocklist, store, watcher, onDownloadDetected });
+  const boundPort = await listen(apiServer, API_PORT).catch(async (err) => {
+    console.error('[ATHOES] failed to bind primary API port, retrying on an ephemeral port', err);
+    return listen(createApiServer({ token, blocklist, store, watcher, onDownloadDetected }), 0);
+  });
+  console.log(`[ATHOES] localhost API listening on 127.0.0.1:${boundPort}`);
+
+  registerStatusHandlers(ipcMain, store);
+  registerQuarantineHandlers(ipcMain, store, watcher);
+  registerSettingsHandlers(ipcMain, store, watcher);
+  registerPairingHandlers(ipcMain, token, boundPort);
+  registerScanHandlers(ipcMain, watcher, () => mainWindow);
+
+  mainWindow = createMainWindow();
+  createTray(
+    () => mainWindow,
+    () => {
+      isQuitting = true;
+      app.quit();
+    },
+  );
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      mainWindow = createMainWindow();
+    } else {
+      mainWindow?.show();
+    }
+  });
+
+  if (Notification.isSupported() && store.getSettings().protectionEnabled) {
+    console.log('[ATHOES] real-time protection active, watching', downloadsDir);
+  }
+});
+
+app.on('window-all-closed', () => {
+  // ATHOES stays alive in the tray — window-all-closed does not quit it.
+});
+
+app.on('before-quit', () => {
+  isQuitting = true;
+});

@@ -5,6 +5,7 @@ import {
   shouldShowScanNotification,
 } from '../desktop/notifications/scanNotification';
 import type { ScanResult } from '../desktop/scanner/types';
+import { Confidence, RiskLevel } from '../desktop/risk/types';
 
 function makeResult(overrides: Partial<ScanResult> = {}): ScanResult {
   return {
@@ -18,6 +19,9 @@ function makeResult(overrides: Partial<ScanResult> = {}): ScanResult {
     scannedAt: new Date().toISOString(),
     quarantined: false,
     quarantinePath: null,
+    riskLevel: RiskLevel.CLEAN,
+    riskScore: 0,
+    confidence: Confidence.MEDIUM,
     ...overrides,
   };
 }

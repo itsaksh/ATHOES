@@ -122,6 +122,43 @@ describe('DownloadsWatcher', () => {
     expect(store.getStatus().quarantined).toBe(0);
   }, 8000);
 
+  it('attaches the risk assessment to a quarantined scan result and its history row', async () => {
+    const { scans, quarantines, store } = await setup();
+    await watcher.start();
+
+    await writeFile(path.join(watchDir, 'eicar3.com'), EICAR);
+
+    await waitFor(() => scans.length === 1);
+    expect(scans[0].riskLevel).toBe('MALICIOUS');
+    expect(scans[0].riskScore).toBeGreaterThanOrEqual(100);
+    expect(scans[0].confidence).toBe('HIGH');
+
+    // Quarantine still happens, driven by the legacy verdict as before.
+    expect(scans[0].verdict).toBe('malicious');
+    await waitFor(() => quarantines.length === 1);
+
+    // And the assessment is persisted, not just broadcast.
+    const [row] = store.getRecentActivity(1);
+    expect(row.riskLevel).toBe('MALICIOUS');
+    expect(row.confidence).toBe('HIGH');
+  }, 8000);
+
+  it('records a clean file as CLEAN with a zero score', async () => {
+    const { scans, store } = await setup();
+    await watcher.start();
+
+    await writeFile(path.join(watchDir, 'readme.txt'), 'nothing to see here');
+
+    await waitFor(() => scans.length === 1);
+    expect(scans[0].riskLevel).toBe('CLEAN');
+    expect(scans[0].riskScore).toBe(0);
+    expect(scans[0].quarantined).toBe(false);
+
+    const [row] = store.getRecentActivity(1);
+    expect(row.riskLevel).toBe('CLEAN');
+    expect(row.riskScore).toBe(0);
+  }, 8000);
+
   it('ignores partial-download temp files', async () => {
     const { scans } = await setup();
     await watcher.start();

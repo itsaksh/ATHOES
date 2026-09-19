@@ -124,6 +124,9 @@ export class DownloadsWatcher {
       scannedAt,
       quarantined,
       quarantinePath,
+      riskLevel: assessment.risk.riskLevel,
+      riskScore: assessment.risk.score,
+      confidence: assessment.risk.confidence,
     };
 
     this.store.addScanResult(result);

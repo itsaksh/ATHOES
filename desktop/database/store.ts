@@ -3,6 +3,7 @@ import { readFile, rename, mkdir, access } from 'fs/promises';
 import * as path from 'path';
 import { openDatabase } from './migrations';
 import type { ScanResult, QuarantineRecord, Verdict } from '../scanner/types';
+import type { Confidence, RiskLevel } from '../risk/types';
 
 export interface AthoesSettings {
   protectionEnabled: boolean;
@@ -70,6 +71,9 @@ interface ScanRow {
   scannedAt: string;
   quarantined: number;
   quarantinePath: string | null;
+  riskLevel: string | null;
+  riskScore: number | null;
+  confidence: string | null;
 }
 
 interface QuarantineRow {
@@ -109,6 +113,9 @@ function rowToScanResult(row: ScanRow): ScanResult {
     scannedAt: row.scannedAt,
     quarantined: !!row.quarantined,
     quarantinePath: row.quarantinePath,
+    riskLevel: (row.riskLevel as RiskLevel | null) ?? null,
+    riskScore: row.riskScore ?? null,
+    confidence: (row.confidence as Confidence | null) ?? null,
   };
 }
 
@@ -190,6 +197,8 @@ export class Store {
   }
 
   private importLegacyHistory(legacy: LegacyStoreShape): void {
+    // Legacy rows predate the Risk Engine, so riskLevel/riskScore/confidence
+    // are intentionally left NULL rather than back-filled with a guess.
     const insertScan = this.db.prepare(
       `INSERT OR IGNORE INTO scans (id, filePath, fileName, sizeBytes, sha256, verdict, reasons, scannedAt, quarantined, quarantinePath)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -279,8 +288,8 @@ export class Store {
   addScanResult(result: ScanResult): void {
     this.db
       .prepare(
-        `INSERT INTO scans (id, filePath, fileName, sizeBytes, sha256, verdict, reasons, scannedAt, quarantined, quarantinePath)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO scans (id, filePath, fileName, sizeBytes, sha256, verdict, reasons, scannedAt, quarantined, quarantinePath, riskLevel, riskScore, confidence)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         result.id,
@@ -293,6 +302,9 @@ export class Store {
         result.scannedAt,
         toInt(result.quarantined),
         result.quarantinePath,
+        result.riskLevel,
+        result.riskScore,
+        result.confidence,
       );
 
     // Bound history growth the same way the old JSON store did.

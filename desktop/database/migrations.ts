@@ -63,6 +63,19 @@ const MIGRATIONS: Migration[] = [
       db.exec(`ALTER TABLE settings ADD COLUMN scanNotificationsEnabled INTEGER NOT NULL DEFAULT 1`);
     },
   },
+  {
+    version: 3,
+    name: 'add Phase 3 risk engine columns to scans',
+    up(db) {
+      // Nullable on purpose: scan history recorded before Phase 3 has no risk
+      // assessment, and inventing a level/score for those rows would be a lie.
+      // A null here means "scanned before the Risk Engine existed".
+      db.exec(`ALTER TABLE scans ADD COLUMN riskLevel TEXT`);
+      db.exec(`ALTER TABLE scans ADD COLUMN riskScore INTEGER`);
+      db.exec(`ALTER TABLE scans ADD COLUMN confidence TEXT`);
+      db.exec(`CREATE INDEX IF NOT EXISTS idx_scans_riskLevel ON scans(riskLevel)`);
+    },
+  },
 ];
 
 function runMigrations(db: DatabaseSync): void {

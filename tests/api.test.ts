@@ -12,6 +12,7 @@ let dir: string;
 let server: Server;
 let port: number;
 let token: string;
+let store: Store;
 let downloadEvents: { url: string; filename: string }[] = [];
 
 function url(p: string): string {
@@ -32,7 +33,7 @@ beforeAll(async () => {
   await blocklist.load();
   await blocklist.addDomain('evil.example', 'test entry');
 
-  const store = new Store(dir, dir);
+  store = new Store(dir, dir);
   await store.load();
 
   // Seed a quarantined file so restore/delete routes have something to act on.
@@ -66,6 +67,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
+  store.close();
   await rm(dir, { recursive: true, force: true });
 });
 

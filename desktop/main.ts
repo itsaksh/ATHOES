@@ -27,6 +27,7 @@ const isDev = !app.isPackaged;
 const API_PORT = 8765;
 
 let mainWindow: BrowserWindow | null = null;
+let store: Store | null = null;
 let isQuitting = false;
 
 // Only one ATHOES instance should ever watch Downloads / hold the API port
@@ -129,11 +130,12 @@ app.whenReady().then(async () => {
   );
   await blocklist.load();
 
-  const store = new Store(dataDir, downloadsDir);
-  await store.load();
+  const localStore = new Store(dataDir, downloadsDir);
+  await localStore.load();
+  store = localStore;
 
   if (app.isPackaged) {
-    app.setLoginItemSettings({ openAtLogin: store.getSettings().startOnLogin });
+    app.setLoginItemSettings({ openAtLogin: localStore.getSettings().startOnLogin });
   }
 
   const token = new PairingToken(dataDir);
@@ -143,7 +145,7 @@ app.whenReady().then(async () => {
     mainWindow?.webContents.send(channel, payload);
   };
 
-  const watcher = new DownloadsWatcher(store.getSettings().watchedFolder, quarantineDir, blocklist, store, {
+  const watcher = new DownloadsWatcher(localStore.getSettings().watchedFolder, quarantineDir, blocklist, localStore, {
     onScan: (result) => {
       notifyScanResult(result);
       broadcast('athoes:event', { type: 'scan', result });
@@ -153,7 +155,7 @@ app.whenReady().then(async () => {
     },
   });
 
-  if (store.getSettings().protectionEnabled && store.getSettings().realTimeProtectionEnabled) {
+  if (localStore.getSettings().protectionEnabled && localStore.getSettings().realTimeProtectionEnabled) {
     await watcher.start();
   }
 
@@ -164,16 +166,16 @@ app.whenReady().then(async () => {
       notifyUrlBlocked(result.hostname);
     }
   };
-  const apiServer = createApiServer({ token, blocklist, store, watcher, onDownloadDetected });
+  const apiServer = createApiServer({ token, blocklist, store: localStore, watcher, onDownloadDetected });
   const boundPort = await listen(apiServer, API_PORT).catch(async (err) => {
     console.error('[ATHOES] failed to bind primary API port, retrying on an ephemeral port', err);
-    return listen(createApiServer({ token, blocklist, store, watcher, onDownloadDetected }), 0);
+    return listen(createApiServer({ token, blocklist, store: localStore, watcher, onDownloadDetected }), 0);
   });
   console.log(`[ATHOES] localhost API listening on 127.0.0.1:${boundPort}`);
 
-  registerStatusHandlers(ipcMain, store);
-  registerQuarantineHandlers(ipcMain, store, watcher);
-  registerSettingsHandlers(ipcMain, store, watcher);
+  registerStatusHandlers(ipcMain, localStore);
+  registerQuarantineHandlers(ipcMain, localStore, watcher);
+  registerSettingsHandlers(ipcMain, localStore, watcher);
   registerPairingHandlers(ipcMain, token, boundPort);
   registerScanHandlers(ipcMain, watcher, () => mainWindow);
 
@@ -194,7 +196,7 @@ app.whenReady().then(async () => {
     }
   });
 
-  if (Notification.isSupported() && store.getSettings().protectionEnabled) {
+  if (Notification.isSupported() && localStore.getSettings().protectionEnabled) {
     console.log('[ATHOES] real-time protection active, watching', downloadsDir);
   }
 });
@@ -205,4 +207,5 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  store?.close();
 });

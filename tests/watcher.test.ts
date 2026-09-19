@@ -14,6 +14,7 @@ const EICAR_SHA256 = '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf6
 let dir: string;
 let watchDir: string;
 let watcher: DownloadsWatcher;
+let currentStore: Store | undefined;
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'athoes-watch-'));
@@ -24,6 +25,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   watcher?.stop();
+  currentStore?.close();
+  currentStore = undefined;
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -34,6 +37,7 @@ async function setup() {
 
   const store = new Store(dir, watchDir);
   await store.load();
+  currentStore = store;
 
   const scans: ScanResult[] = [];
   const quarantines: QuarantineRecord[] = [];

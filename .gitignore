@@ -9,6 +9,9 @@ Thumbs.db
 .athoes-data/
 quarantine/
 desktop/data/state.json
+desktop/data/state.json.migrated-*
+desktop/data/athoes.db
+desktop/data/athoes.db-*
 desktop/data/pairing-token.txt
 desktop/data/quarantine/
 release/

@@ -142,25 +142,46 @@ export class DownloadsWatcher {
       confidence: assessment.risk.confidence,
     };
 
-    this.store.addScanResult(result);
-    this.callbacks.onScan(result);
+    const record: QuarantineRecord | null =
+      quarantined && quarantinePath
+        ? {
+            id,
+            scanId: id,
+            originalPath: filePath,
+            quarantinePath,
+            fileName: assessment.fileName,
+            sha256: assessment.sha256,
+            verdict: assessment.verdict,
+            reasons: assessment.reasons,
+            quarantinedAt: scannedAt,
+            restored: false,
+          }
+        : null;
 
-    if (quarantined && quarantinePath) {
-      const record: QuarantineRecord = {
-        id,
-        scanId: id,
-        originalPath: filePath,
-        quarantinePath,
-        fileName: assessment.fileName,
-        sha256: assessment.sha256,
-        verdict: assessment.verdict,
-        reasons: assessment.reasons,
-        quarantinedAt: scannedAt,
-        restored: false,
-      };
-      this.store.addQuarantineRecord(record);
-      this.callbacks.onQuarantine(record);
+    // One transaction for both rows. Writing them separately could commit a
+    // scan saying `quarantined = 1` and then fail before its quarantine
+    // record existed, leaving an orphan the UI would report as quarantined
+    // forever and no later code path could repair.
+    //
+    // The file move above is a separate concern and is NOT undone if this
+    // throws: putting a known-malicious file back in Downloads to tidy up
+    // bookkeeping would be the wrong trade. The threat stays neutralized in
+    // quarantine, and the incident view already reports a missing record
+    // honestly rather than guessing.
+    try {
+      this.store.recordScan(result, record);
+    } catch (err) {
+      console.error(
+        '[ATHOES watcher] failed to record scan for',
+        filePath,
+        record ? '- the file IS quarantined on disk but has no database record' : '',
+        err,
+      );
+      throw err;
     }
+
+    this.callbacks.onScan(result);
+    if (record) this.callbacks.onQuarantine(record);
 
     return result;
   }

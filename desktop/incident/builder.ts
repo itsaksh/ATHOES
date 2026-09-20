@@ -11,6 +11,7 @@ import {
   type IncidentSummary,
   type IncidentTimelineEvent,
 } from './types';
+import { deriveQuarantineState } from './state';
 import {
   actionRelationships,
   dedupeAndSort,
@@ -76,57 +77,6 @@ function sortTimeline(events: IncidentTimelineEvent[]): IncidentTimelineEvent[] 
   );
 }
 
-/**
- * Current state of the file, and a sentence explaining it.
- *
- * The awkward case is a file quarantined and later permanently deleted. The
- * quarantine row is gone, but the scan row still says `quarantined = 1`
- * because that IS what happened at scan time. Reporting the scan flag alone
- * would tell the user the file is still safely quarantined when it is not.
- *
- * So the action log decides: a recorded deletion means deleted. A missing
- * quarantine row with no recorded deletion — a delete performed before the
- * log existed — is reported as exactly that, rather than guessing.
- */
-function deriveState(
-  scan: ScanResult,
-  quarantine: QuarantineRecord | null,
-  actions: readonly ActionEvent[],
-): { state: IncidentState; description: string } {
-  const deleted = actions.find((a) => a.action === ActionEventType.QUARANTINE_DELETED);
-  const restored = actions.find((a) => a.action === ActionEventType.QUARANTINE_RESTORED);
-
-  if (quarantine && !quarantine.restored) {
-    return { state: IncidentState.QUARANTINED, description: 'Currently in quarantine.' };
-  }
-
-  if (quarantine && quarantine.restored) {
-    return {
-      state: IncidentState.RESTORED,
-      description: restored
-        ? 'Restored from quarantine to its original location.'
-        : 'Restored from quarantine. No recorded action — this happened before ATHOES began logging actions, so the time is unknown.',
-    };
-  }
-
-  if (deleted) {
-    return {
-      state: IncidentState.DELETED_FROM_QUARANTINE,
-      description: 'The quarantined copy was permanently deleted. It is no longer in quarantine.',
-    };
-  }
-
-  if (scan.quarantined) {
-    return {
-      state: IncidentState.QUARANTINE_RECORD_MISSING,
-      description:
-        'This file was quarantined, but its quarantine record no longer exists and no action was recorded. It is not currently in quarantine.',
-    };
-  }
-
-  return { state: IncidentState.NO_ACTION_TAKEN, description: 'Left in place. No action was taken.' };
-}
-
 function describeAction(action: ActionEventType): { kind: TimelineEventKind; description: string } {
   switch (action) {
     case ActionEventType.QUARANTINE_RESTORED:
@@ -153,7 +103,7 @@ export function buildFileIncident(input: FileIncidentInput): IncidentDetail {
   // decide state and appear on the timeline; the wider set feeds
   // relationships, where "same content" is exactly the claim being made.
   const subjectActions = actions.filter((a) => a.subjectId === scan.id);
-  const { state, description } = deriveState(scan, quarantine, subjectActions);
+  const { state, description } = deriveQuarantineState(scan, quarantine, subjectActions);
 
   // Timeline ids are composite because the watcher assigns ONE generated id
   // to both the scan and its quarantine record — keying on the raw id would
@@ -386,7 +336,7 @@ export function listIncidents(store: Store, options: IncidentListOptions = {}): 
         riskLevel: scan.riskLevel,
         riskScore: scan.riskScore,
         confidence: scan.confidence,
-        state: deriveState(scan, quarantine, actions).state,
+        state: deriveQuarantineState(scan, quarantine, actions).state,
         sha256: scan.sha256,
       });
     }

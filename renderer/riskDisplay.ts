@@ -1,12 +1,31 @@
 import type { RiskLevel } from '../desktop/risk/types';
+import type { IncidentState } from '../desktop/incident/types';
 
 /**
- * User-facing status word for a risk level, per the Phase 6 spec. MALICIOUS
- * only reads "Quarantined" when the file actually was — if quarantine was
- * off (or already failed) a malicious file can still sit un-quarantined, and
- * saying otherwise would be a false claim of safety action taken.
+ * User-facing status word.
+ *
+ * Takes the DERIVED current quarantine state, not the historical
+ * `scans.quarantined` flag. That flag is written once at scan time and never
+ * cleared, so using it here previously made restored and deleted files read
+ * "Quarantined" while the Quarantine tab correctly showed them as gone.
+ *
+ * When something actually happened to a file, that lifecycle fact describes
+ * it better than its risk level does — a restored file is "Restored"
+ * whatever it was scored. Only when no action was taken does the risk level
+ * supply the word.
  */
-export function describeStatus(riskLevel: RiskLevel | null, quarantined: boolean): string {
+export function describeStatus(riskLevel: RiskLevel | null, state: IncidentState): string {
+  switch (state) {
+    case 'quarantined':
+      return 'Quarantined';
+    case 'restored':
+      return 'Restored';
+    case 'deleted-from-quarantine':
+      return 'Deleted from quarantine';
+    case 'quarantine-record-missing':
+      return 'No longer quarantined';
+  }
+
   if (!riskLevel) return 'Not assessed';
   switch (riskLevel) {
     case 'CLEAN':
@@ -18,7 +37,7 @@ export function describeStatus(riskLevel: RiskLevel | null, quarantined: boolean
     case 'HIGH_RISK':
       return 'High risk';
     case 'MALICIOUS':
-      return quarantined ? 'Quarantined' : 'Malicious (not quarantined)';
+      return 'Malicious (not quarantined)';
   }
 }
 

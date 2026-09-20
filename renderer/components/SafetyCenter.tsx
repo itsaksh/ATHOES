@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ScanResult } from '../../desktop/scanner/types';
+import type { ActivityRow } from '../../desktop/incident/state';
 import type { RiskAssessmentResult, RiskLevel } from '../../desktop/risk/types';
 import RiskDetail from './RiskDetail';
 import { describeStatus, riskLevelClass, riskLevelLabel } from '../riskDisplay';
@@ -39,7 +40,7 @@ export default function SafetyCenter({ protection, scanning, onScanFile, refresh
   const [filter, setFilter] = useState<FilterKey>('ALL');
   const [sort, setSort] = useState<SortKey>('newest');
   const [search, setSearch] = useState('');
-  const [items, setItems] = useState<ScanResult[]>([]);
+  const [items, setItems] = useState<ActivityRow[]>([]);
   const [hasAnyHistory, setHasAnyHistory] = useState(true);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<{ scan: ScanResult; risk: RiskAssessmentResult } | null>(null);
@@ -60,7 +61,7 @@ export default function SafetyCenter({ protection, scanning, onScanFile, refresh
       const [result, anyHistory] = (await Promise.all([
         window.athoes.queryActivity(options),
         window.athoes.queryActivity({ limit: 1 }),
-      ])) as [ScanResult[], ScanResult[]];
+      ])) as [ActivityRow[], ActivityRow[]];
 
       if (!cancelled) {
         setItems(result);
@@ -208,7 +209,7 @@ export default function SafetyCenter({ protection, scanning, onScanFile, refresh
                 <div className="row-end">
                   <span className={`risk-pill ${riskLevelClass(item.riskLevel)}`}>{riskLevelLabel(item.riskLevel)}</span>
                   <span className="status-text">
-                    {detailLoading === item.id ? 'Loading…' : describeStatus(item.riskLevel, item.quarantined)}
+                    {detailLoading === item.id ? 'Loading…' : describeStatus(item.riskLevel, item.quarantineState)}
                   </span>
                 </div>
               </button>

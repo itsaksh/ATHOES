@@ -91,7 +91,7 @@ describe('pre-Phase-3 rows in the Safety Center', () => {
     expect(row.riskLevel).toBe(RiskLevel.CLEAN);
     expect(row.riskScore).toBe(0);
     expect(row.confidence).toBe(Confidence.MEDIUM);
-    expect(describeStatus(row.riskLevel, row.quarantined)).toBe('Safe');
+    expect(describeStatus(row.riskLevel, row.quarantineState)).toBe('Safe');
   });
 
   it('shows a quarantined legacy EICAR row as MALICIOUS / Quarantined', async () => {
@@ -104,7 +104,11 @@ describe('pre-Phase-3 rows in the Safety Center', () => {
     expect(row.riskLevel).toBe(RiskLevel.MALICIOUS);
     expect(row.riskScore).toBe(120);
     expect(row.confidence).toBe(Confidence.HIGH);
-    expect(describeStatus(row.riskLevel, row.quarantined)).toBe('Quarantined');
+    // scans.quarantined is 1, but no quarantine record was ever created for
+    // this fixture — so the honest current state is that it is NOT in
+    // quarantine. Before Phase 8 this incorrectly read "Quarantined".
+    expect(row.quarantineState).toBe('quarantine-record-missing');
+    expect(describeStatus(row.riskLevel, row.quarantineState)).toBe('No longer quarantined');
   });
 
   it('makes the list agree with the detail view for the same record', async () => {
@@ -155,6 +159,14 @@ describe('pre-Phase-3 rows in the Safety Center', () => {
     const db = s.getDatabaseHandle();
     insertLegacyRow(db, { id: 'a', fileName: 'clean.pdf', verdict: 'clean', reasons: [], scannedAt: '2026-01-01T00:00:01.000Z' });
     insertLegacyRow(db, { id: 'b', fileName: 'bad.com', verdict: 'malicious', reasons: EICAR_REASONS, quarantined: true, scannedAt: '2026-01-01T00:00:02.000Z' });
+    // The matching quarantine record, as the watcher would have written it.
+    // Without it the row is not CURRENTLY quarantined and the chip correctly
+    // excludes it — see the dedicated orphan test in quarantineState.test.ts.
+    s.addQuarantineRecord({
+      id: 'b', scanId: 'b', originalPath: 'C:/D/bad.com', quarantinePath: 'C:/q/b.athquar',
+      fileName: 'bad.com', sha256: 'f'.repeat(64), verdict: 'malicious', reasons: EICAR_REASONS,
+      quarantinedAt: '2026-01-01T00:00:02.000Z', restored: false,
+    });
 
     // A derived MALICIOUS row must be reachable by the Malicious filter chip,
     // not vanish because the stored column is NULL.
@@ -196,7 +208,7 @@ describe('the derivation refuses to be dishonest', () => {
     expect(row.riskLevel).toBeNull();
     expect(row.riskScore).toBeNull();
     expect(row.confidence).toBeNull();
-    expect(describeStatus(row.riskLevel, row.quarantined)).toBe('Not assessed');
+    expect(describeStatus(row.riskLevel, row.quarantineState)).toBe('Not assessed');
   });
 
   it('leaves a row unassessed rather than UPGRADING past its recorded verdict', async () => {
@@ -207,7 +219,7 @@ describe('the derivation refuses to be dishonest', () => {
 
     const [row] = s.queryActivity({});
     expect(row.riskLevel).toBeNull();
-    expect(describeStatus(row.riskLevel, row.quarantined)).toBe('Not assessed');
+    expect(describeStatus(row.riskLevel, row.quarantineState)).toBe('Not assessed');
   });
 
   it('writes nothing back to the database — derivation is read-only', async () => {

@@ -85,6 +85,21 @@ async function seededStore(): Promise<Store> {
       reasons: [{ code: 'known-malicious-hash', message: 'File hash matches a known threat: EICAR.', severity: 'critical' }],
     }),
   );
+  // The watcher always writes the quarantine record alongside the scan, in
+  // one transaction. Without it this fixture would describe a state the app
+  // never produces — a scan flagged quarantined with nothing in quarantine.
+  s.addQuarantineRecord({
+    id: 'malicious-1',
+    scanId: 'malicious-1',
+    originalPath: path.join(dir, 'eicar.com'),
+    quarantinePath: path.join(dir, 'quarantine', 'malicious-1.athquar'),
+    fileName: 'eicar.com',
+    sha256: 'e'.repeat(64),
+    verdict: 'malicious',
+    reasons: [{ code: 'known-malicious-hash', message: 'File hash matches a known threat: EICAR.', severity: 'critical' }],
+    quarantinedAt: '2026-01-03T00:00:00.000Z',
+    restored: false,
+  });
 
   return s;
 }
@@ -117,9 +132,10 @@ describe('Store.queryActivity', () => {
     expect(s.queryActivity({ riskLevel: RiskLevel.HIGH_RISK })).toEqual([]);
   });
 
-  it('filters to quarantined-only items regardless of risk level', async () => {
+  it('filters to items that are CURRENTLY quarantined', async () => {
     const s = await seededStore();
     expect(s.queryActivity({ quarantinedOnly: true }).map((a) => a.id)).toEqual(['malicious-1']);
+    expect(s.queryActivity({ quarantinedOnly: true })[0].quarantineState).toBe('quarantined');
   });
 
   it('searches by filename substring, case-insensitively', async () => {

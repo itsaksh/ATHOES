@@ -13,6 +13,7 @@ import type {
   ActionEventType,
   ActionSubjectType,
 } from '../incident/types';
+import { deriveQuarantineState, isCurrentlyQuarantined, type ActivityRow } from '../incident/state';
 
 export interface AthoesSettings {
   protectionEnabled: boolean;
@@ -433,7 +434,8 @@ export class Store {
     };
   }
 
-  addScanResult(result: ScanResult): void {
+  /** The raw insert, shared by addScanResult and the transactional recordScan. */
+  private insertScanRow(result: ScanResult): void {
     this.db
       .prepare(
         `INSERT INTO scans (id, filePath, fileName, sizeBytes, sha256, verdict, reasons, scannedAt, quarantined, quarantinePath, riskLevel, riskScore, confidence)
@@ -454,13 +456,20 @@ export class Store {
         result.riskScore,
         result.confidence,
       );
+  }
 
-    // Bound history growth the same way the old JSON store did.
+  /** Bound history growth the same way the old JSON store did. */
+  private pruneScanHistory(): void {
     this.db
       .prepare(
         `DELETE FROM scans WHERE id NOT IN (SELECT id FROM scans ORDER BY scannedAt DESC LIMIT ?)`,
       )
       .run(MAX_SCAN_HISTORY);
+  }
+
+  addScanResult(result: ScanResult): void {
+    this.insertScanRow(result);
+    this.pruneScanHistory();
   }
 
   getRecentActivity(limit = 50): ScanResult[] {
@@ -484,7 +493,7 @@ export class Store {
    * `search` matches a case-insensitive substring of the file name or a
    * substring of the sha256 hash. Nothing here ever touches file contents.
    */
-  queryActivity(options: ActivityQueryOptions = {}): ScanResult[] {
+  queryActivity(options: ActivityQueryOptions = {}): ActivityRow[] {
     const { riskLevel, quarantinedOnly, search, sort = 'newest' } = options;
 
     // These options arrive from the renderer, so treat them as untrusted.
@@ -500,15 +509,18 @@ export class Store {
     const clauses: string[] = [];
     const params: string[] = [];
 
-    // Only predicates that read real columns go to SQL. Risk filtering and
-    // risk sorting deliberately do NOT: for pre-Phase-3 rows the riskLevel
-    // and riskScore columns are NULL and the real values are derived on read
-    // (see withDerivedRisk). Filtering in SQL would make those rows visible
-    // in the unfiltered list but vanish the moment a risk filter was applied,
-    // and sort them to the bottom regardless of how dangerous they are.
-    if (quarantinedOnly) {
-      clauses.push('quarantined = 1');
-    }
+    // Only predicates that read real columns go to SQL. Risk filtering, risk
+    // sorting and quarantine filtering deliberately do NOT.
+    //
+    // For risk: pre-Phase-3 rows have NULL riskLevel/riskScore and the real
+    // values are derived on read (see withDerivedRisk), so a SQL filter would
+    // make those rows visible unfiltered but vanish the moment a risk filter
+    // was applied.
+    //
+    // For quarantine: `scans.quarantined` is historical and stays 1 after a
+    // restore or delete, so `WHERE quarantined = 1` answers "was ever
+    // quarantined", not "is quarantined now". Current state comes from the
+    // quarantine table via deriveQuarantineState, below.
     if (search && search.trim().length > 0) {
       // Escape LIKE's own wildcards so a search for "%" or "_" means those
       // literal characters rather than "match everything".
@@ -526,10 +538,17 @@ export class Store {
       .prepare(`SELECT * FROM scans ${where} ORDER BY ${orderBy} LIMIT ?`)
       .all(...params, MAX_SCAN_HISTORY) as unknown as ScanRow[];
 
-    let results = rows.map(rowToScanResult).map(withDerivedRisk);
+    let results: ActivityRow[] = rows
+      .map(rowToScanResult)
+      .map(withDerivedRisk)
+      .map((scan) => ({ ...scan, quarantineState: this.currentQuarantineState(scan) }));
 
     if (riskLevel) {
       results = results.filter((r) => r.riskLevel === riskLevel);
+    }
+
+    if (quarantinedOnly) {
+      results = results.filter((r) => isCurrentlyQuarantined(r.quarantineState));
     }
 
     if (sort === 'risk') {
@@ -543,7 +562,51 @@ export class Store {
     return results.slice(0, limit);
   }
 
-  addQuarantineRecord(record: QuarantineRecord): void {
+  /**
+   * Current quarantine state for one scan, via the single shared derivation.
+   *
+   * Uses subject-scoped actions only: an action recorded against a different
+   * scan of identical content is evidence, not this record's history.
+   */
+  private currentQuarantineState(scan: ScanResult) {
+    const quarantine = this.getQuarantineByScanId(scan.id);
+    const actions = this.getActionEvents({ subjectId: scan.id });
+    return deriveQuarantineState(scan, quarantine, actions).state;
+  }
+
+  /**
+   * Writes the scan row and, when the file was quarantined, its quarantine
+   * record as ONE database transaction.
+   *
+   * Previously these were two independent inserts. A failure between them
+   * committed a scan row saying `quarantined = 1` with no quarantine record
+   * behind it — an orphan that no later code path could repair, and that the
+   * UI would report as a quarantined file forever.
+   *
+   * IMPORTANT: this makes the DATABASE writes atomic and nothing else. The
+   * file has already been moved and neutralized on disk by the time this is
+   * called, and that move is deliberately NOT rolled back on failure. Undoing
+   * it would mean writing a known-malicious file back to the user's Downloads
+   * folder to satisfy bookkeeping, which is the wrong trade every time. A
+   * failure here leaves the threat safely neutralized in quarantine with its
+   * record missing; the caller logs that, and Phase 7 already reports such a
+   * state honestly rather than guessing.
+   */
+  recordScan(scan: ScanResult, quarantine: QuarantineRecord | null): void {
+    this.db.exec('BEGIN');
+    try {
+      this.insertScanRow(scan);
+      this.pruneScanHistory();
+      if (quarantine) this.insertQuarantineRow(quarantine);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  /** The raw insert, shared by addQuarantineRecord and the transactional recordScan. */
+  private insertQuarantineRow(record: QuarantineRecord): void {
     this.db
       .prepare(
         `INSERT INTO quarantine (id, scanId, originalPath, quarantinePath, fileName, sha256, verdict, reasons, quarantinedAt, restored)
@@ -561,6 +624,10 @@ export class Store {
         record.quarantinedAt,
         toInt(record.restored),
       );
+  }
+
+  addQuarantineRecord(record: QuarantineRecord): void {
+    this.insertQuarantineRow(record);
   }
 
   getQuarantineList(): QuarantineRecord[] {

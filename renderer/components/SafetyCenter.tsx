@@ -224,6 +224,7 @@ export default function SafetyCenter({ protection, scanning, onScanFile, refresh
           timestamp={detail.scan.scannedAt}
           quarantined={detail.scan.quarantined}
           risk={detail.risk}
+          incidentId={detail.scan.id}
           onClose={() => setDetail(null)}
         />
       )}

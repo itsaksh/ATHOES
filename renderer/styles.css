@@ -190,6 +190,81 @@ body {
 .row .meta { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
 .row .reasons { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
 
+/* ── Phase 7: investigation view ─────────────────────────────────────── */
+
+.investigation .detail-header { margin-bottom: 18px; }
+
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 7px 0 7px 14px;
+  border-left: 2px solid var(--border);
+  position: relative;
+}
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 13px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.timeline-time {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  min-width: 150px;
+}
+.timeline-text { font-size: 13px; }
+.timeline-note { color: var(--text-muted); font-style: italic; }
+
+.related-list { list-style: none; margin: 0; padding: 0; }
+.related-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.related-list li:last-child { border-bottom: none; }
+.rel-strength {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text-muted);
+}
+.rel-strength.direct { background: var(--danger-bg); color: var(--danger); }
+.rel-strength.strong { background: var(--warning-bg); color: var(--warning); }
+/* A related item's name is attacker-controlled; keep it on one line. */
+.rel-label {
+  font-weight: 600;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rel-reason { color: var(--text-muted); }
+.rel-time { color: var(--text-muted); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+
+/* Visually separated from related events so a coincidence is never read as
+   a connection. */
+.temporal-block {
+  border-top: 1px dashed var(--border);
+  padding-top: 14px;
+  margin-top: 6px;
+}
+.temporal-disclaimer { font-style: italic; margin: 0 0 8px; }
+
 /* A file path can be arbitrarily long and is attacker-influenced; clamp it to
    one line so a hostile name can't stretch or break the activity row. */
 .row .path-line {

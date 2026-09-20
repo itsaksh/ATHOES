@@ -5,6 +5,7 @@ import type { ThreatIntelSource } from '../intel/types';
 import type { Store } from '../database/store';
 import { checkUrl } from '../scanner/urlScanner';
 import { assessUrl, WebAction } from '../scanner/webRisk';
+import { ActionEventType, ActionSubjectType } from '../incident/types';
 import { restoreFromQuarantine, deleteQuarantined, QuarantinePathError } from '../scanner/quarantine';
 import type { DownloadsWatcher } from '../watcher/downloadsWatcher';
 
@@ -239,6 +240,13 @@ export function createApiServer(deps: ServerDeps): Server {
         deps.watcher?.suppressNextScan(record.originalPath);
         await restoreFromQuarantine(record.quarantinePath, record.originalPath, deps.quarantineDir);
         store.markRestored(record.id);
+        store.addActionEvent({
+          action: ActionEventType.QUARANTINE_RESTORED,
+          subjectType: ActionSubjectType.QUARANTINE,
+          subjectId: record.id,
+          sha256: record.sha256,
+          fileName: record.fileName,
+        });
         send(res, 200, { restored: true }, origin);
         return;
       }
@@ -256,6 +264,13 @@ export function createApiServer(deps: ServerDeps): Server {
         }
         if (!record.restored) await deleteQuarantined(record.quarantinePath, deps.quarantineDir);
         store.removeQuarantineRecord(record.id);
+        store.addActionEvent({
+          action: ActionEventType.QUARANTINE_DELETED,
+          subjectType: ActionSubjectType.QUARANTINE,
+          subjectId: record.id,
+          sha256: record.sha256,
+          fileName: record.fileName,
+        });
         send(res, 200, { deleted: true }, origin);
         return;
       }

@@ -6,6 +6,13 @@ import type { ScanResult, QuarantineRecord, Verdict } from '../scanner/types';
 import type { Confidence, RiskLevel, RiskAssessmentResult } from '../risk/types';
 import type { ScanReason } from '../scanner/types';
 import { assessRisk, verdictFromRiskLevel } from '../risk/engine';
+import { randomUUID } from 'crypto';
+import type {
+  ActionEvent,
+  ActionEventInput,
+  ActionEventType,
+  ActionSubjectType,
+} from '../incident/types';
 
 export interface AthoesSettings {
   protectionEnabled: boolean;
@@ -79,6 +86,11 @@ function withDerivedRisk(result: ScanResult): ScanResult {
 }
 
 const MAX_WEB_EVENT_HISTORY = 500;
+/**
+ * Several actions can attach to a single scan, so the action log is allowed
+ * to grow further than scan history before it prunes.
+ */
+const MAX_ACTION_EVENT_HISTORY = 2000;
 
 /**
  * One recorded web-protection decision.
@@ -111,6 +123,39 @@ interface WebEventRow {
   action: string;
   intelMatched: number;
   reasons: string;
+}
+
+interface ActionEventRow {
+  id: string;
+  occurredAt: string;
+  action: string;
+  subjectType: string;
+  subjectId: string;
+  sha256: string | null;
+  fileName: string | null;
+  detail: string | null;
+}
+
+function rowToActionEvent(row: ActionEventRow): ActionEvent {
+  let detail: Record<string, unknown> | null = null;
+  if (row.detail) {
+    try {
+      detail = JSON.parse(row.detail);
+    } catch {
+      // A malformed detail blob must not break an investigation.
+      detail = null;
+    }
+  }
+  return {
+    id: row.id,
+    occurredAt: row.occurredAt,
+    action: row.action as ActionEventType,
+    subjectType: row.subjectType as ActionSubjectType,
+    subjectId: row.subjectId,
+    sha256: row.sha256,
+    fileName: row.fileName,
+    detail,
+  };
 }
 
 function rowToWebEvent(row: WebEventRow): WebEvent {
@@ -548,6 +593,28 @@ export class Store {
     }));
   }
 
+  /**
+   * The quarantine record produced by a scan.
+   *
+   * Looked up by scanId rather than assuming the watcher's id-reuse, so this
+   * keeps working if that ever changes. Includes restored records, which the
+   * user-facing list hides but an investigation must still be able to see.
+   */
+  getQuarantineByScanId(scanId: string): QuarantineRecord | null {
+    const row = this.db
+      .prepare('SELECT * FROM quarantine WHERE scanId = ? ORDER BY quarantinedAt DESC LIMIT 1')
+      .get(scanId) as unknown as QuarantineRow | undefined;
+    return row ? rowToQuarantineRecord(row) : null;
+  }
+
+  /** Single web event by id, for web incident investigation. */
+  getWebEvent(id: string): WebEvent | null {
+    const row = this.db.prepare('SELECT * FROM web_events WHERE id = ?').get(id) as unknown as
+      | WebEventRow
+      | undefined;
+    return row ? rowToWebEvent(row) : null;
+  }
+
   markRestored(id: string): void {
     this.db.prepare('UPDATE quarantine SET restored = 1 WHERE id = ?').run(id);
   }
@@ -604,6 +671,92 @@ export class Store {
       )
       .get() as { assessed: number; blocked: number | null; warned: number | null };
     return { assessed: row.assessed, blocked: row.blocked ?? 0, warned: row.warned ?? 0 };
+  }
+
+  // ------------------------------------------------------ action event log
+
+  /**
+   * Appends one action to the log.
+   *
+   * Append-only by design: nothing in ATHOES updates or deletes a row here
+   * except the retention prune below. That is what makes it usable as an
+   * audit trail — history cannot be quietly rewritten.
+   *
+   * It records only what the application DID. No risk level, no score, no
+   * confidence: risk remains owned entirely by the Risk Engine.
+   */
+  addActionEvent(input: ActionEventInput): ActionEvent {
+    const event: ActionEvent = {
+      id: randomUUID(),
+      occurredAt: input.occurredAt ?? new Date().toISOString(),
+      action: input.action,
+      subjectType: input.subjectType,
+      subjectId: input.subjectId,
+      sha256: input.sha256 ?? null,
+      fileName: input.fileName ?? null,
+      detail: input.detail ?? null,
+    };
+
+    this.db
+      .prepare(
+        `INSERT INTO action_events (id, occurredAt, action, subjectType, subjectId, sha256, fileName, detail)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        event.id,
+        event.occurredAt,
+        event.action,
+        event.subjectType,
+        event.subjectId,
+        event.sha256,
+        event.fileName,
+        event.detail === null ? null : JSON.stringify(event.detail),
+      );
+
+    this.db
+      .prepare(
+        `DELETE FROM action_events WHERE id NOT IN (SELECT id FROM action_events ORDER BY occurredAt DESC LIMIT ?)`,
+      )
+      .run(MAX_ACTION_EVENT_HISTORY);
+
+    return event;
+  }
+
+  /**
+   * Action events for a subject, and optionally for the same file content.
+   *
+   * The sha256 arm matters because `scans` is pruned: an action recorded
+   * against a scan that has since aged out is still meaningful evidence
+   * about that file.
+   */
+  getActionEvents(options: { subjectId?: string; sha256?: string; limit?: number } = {}): ActionEvent[] {
+    const clauses: string[] = [];
+    const params: string[] = [];
+
+    if (options.subjectId) {
+      clauses.push('subjectId = ?');
+      params.push(options.subjectId);
+    }
+    if (options.sha256) {
+      clauses.push('sha256 = ?');
+      params.push(options.sha256.toLowerCase());
+    }
+
+    // Either identifier is sufficient on its own — this is a union, not an
+    // intersection, so an action logged before a rescan still surfaces.
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' OR ')}` : '';
+    const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 200), 1), MAX_ACTION_EVENT_HISTORY);
+
+    const rows = this.db
+      .prepare(`SELECT * FROM action_events ${where} ORDER BY occurredAt DESC, id ASC LIMIT ?`)
+      .all(...params, limit) as unknown as ActionEventRow[];
+    return rows.map(rowToActionEvent);
+  }
+
+  /** Total rows in the action log, including pruned-eligible ones. */
+  countActionEvents(): number {
+    const { n } = this.db.prepare('SELECT COUNT(*) AS n FROM action_events').get() as { n: number };
+    return n;
   }
 
   /**

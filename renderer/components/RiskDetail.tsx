@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RiskAssessmentResult } from '../../desktop/risk/types';
 import { copyToClipboard, riskLevelClass, riskLevelLabel } from '../riskDisplay';
+import Investigation from './Investigation';
 
 interface Props {
   fileName: string;
@@ -9,6 +10,8 @@ interface Props {
   quarantined: boolean;
   risk: RiskAssessmentResult;
   onClose: () => void;
+  /** Scan id, so the body can switch to the investigation view. */
+  incidentId?: string;
 }
 
 const ACTION_LABEL: Record<string, string> = {
@@ -19,8 +22,9 @@ const ACTION_LABEL: Record<string, string> = {
   QUARANTINE: 'Quarantined',
 };
 
-export default function RiskDetail({ fileName, sha256, timestamp, quarantined, risk, onClose }: Props) {
+export default function RiskDetail({ fileName, sha256, timestamp, quarantined, risk, onClose, incidentId }: Props) {
   const [copied, setCopied] = useState(false);
+  const [investigating, setInvestigating] = useState(false);
 
   async function handleCopyHash() {
     try {
@@ -39,14 +43,25 @@ export default function RiskDetail({ fileName, sha256, timestamp, quarantined, r
   return (
     <div className="detail-overlay" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="detail-panel" onClick={(e) => e.stopPropagation()}>
+        {investigating && incidentId ? (
+          <Investigation incidentId={incidentId} onBack={() => setInvestigating(false)} />
+        ) : (
+        <>
         <div className="detail-header">
           <div>
             <div className="detail-filename">{fileName}</div>
             <div className="meta">{new Date(timestamp).toLocaleString()}</div>
           </div>
-          <button className="action" onClick={onClose} aria-label="Close">
-            Close
-          </button>
+          <div className="actions-row">
+            {incidentId && (
+              <button className="action primary" onClick={() => setInvestigating(true)}>
+                Investigate
+              </button>
+            )}
+            <button className="action" onClick={onClose} aria-label="Close">
+              Close
+            </button>
+          </div>
         </div>
 
         <div className="detail-grid">
@@ -103,6 +118,8 @@ export default function RiskDetail({ fileName, sha256, timestamp, quarantined, r
             <div className="field-label">Detection sources</div>
             <div>{risk.sources.join(', ')}</div>
           </div>
+        )}
+        </>
         )}
       </div>
     </div>

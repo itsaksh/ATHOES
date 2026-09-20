@@ -8,6 +8,7 @@ import { registerSettingsHandlers, reconcileWatcher } from './ipc/settingsHandle
 import { registerPairingHandlers } from './ipc/pairingHandlers';
 import { registerScanHandlers } from './ipc/scanHandlers';
 import { registerSafetyHandlers } from './ipc/safetyHandlers';
+import { registerIncidentHandlers } from './ipc/incidentHandlers';
 
 import { ThreatIntel } from './intel/threatIntel';
 import { seedThreatIntel } from './intel/seed';
@@ -227,8 +228,9 @@ app.whenReady().then(async () => {
   registerQuarantineHandlers(ipcMain, localStore, watcher, quarantineDir);
   registerSettingsHandlers(ipcMain, localStore, watcher);
   registerPairingHandlers(ipcMain, token, boundPort);
-  registerScanHandlers(ipcMain, watcher, () => mainWindow);
+  registerScanHandlers(ipcMain, watcher, () => mainWindow, localStore);
   registerSafetyHandlers(ipcMain, localStore);
+  registerIncidentHandlers(ipcMain, localStore);
 
   mainWindow = createMainWindow();
   createTray(

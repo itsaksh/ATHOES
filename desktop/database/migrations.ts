@@ -130,6 +130,46 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 6,
+    name: 'add Phase 6 action event log and incident relationship indexes',
+    up(db) {
+      // An append-only record of what ATHOES DID — never of how risky
+      // something is. Risk stays owned entirely by the Risk Engine.
+      //
+      // It exists because two lifecycle facts were previously unrecoverable:
+      // a permanent delete removed the quarantine row outright, and a restore
+      // set a flag with no timestamp. Neither could appear on a timeline, and
+      // after a delete the scan row still claimed the file was quarantined.
+      //
+      // sha256 and fileName are denormalised on purpose: `scans` is pruned at
+      // 500 rows while this log is not, so an event must stay meaningful
+      // after the row it refers to is gone. That is also why there are no
+      // foreign keys — a real FK would either block pruning or cascade-delete
+      // audit history, and a dangling subjectId is a normal, expected state.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS action_events (
+          id TEXT PRIMARY KEY,
+          occurredAt TEXT NOT NULL,
+          action TEXT NOT NULL,
+          subjectType TEXT NOT NULL,
+          subjectId TEXT NOT NULL,
+          sha256 TEXT,
+          fileName TEXT,
+          detail TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_action_events_occurredAt ON action_events(occurredAt DESC);
+        CREATE INDEX IF NOT EXISTS idx_action_events_subject ON action_events(subjectType, subjectId);
+        CREATE INDEX IF NOT EXISTS idx_action_events_sha256 ON action_events(sha256);
+
+        -- Relationship lookups for incident investigation. Both were full
+        -- table scans before; bounded at 500 rows that was survivable, but
+        -- they are the only scans left on the investigation hot path.
+        CREATE INDEX IF NOT EXISTS idx_scans_sha256 ON scans(sha256);
+        CREATE INDEX IF NOT EXISTS idx_quarantine_scanId ON quarantine(scanId);
+      `);
+    },
+  },
 ];
 
 /**

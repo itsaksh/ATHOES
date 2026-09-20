@@ -95,7 +95,7 @@ describe('DownloadsWatcher', () => {
 
     const record = quarantines[0];
     watcher.suppressNextScan(record.originalPath);
-    await restoreFromQuarantine(record.quarantinePath, record.originalPath);
+    await restoreFromQuarantine(record.quarantinePath, record.originalPath, path.join(dir, 'quarantine'));
 
     // Give the watcher a real chance to (wrongly) pick this up if the fix regresses.
     await new Promise((r) => setTimeout(r, 1500));

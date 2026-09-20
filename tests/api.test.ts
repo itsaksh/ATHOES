@@ -60,6 +60,7 @@ beforeAll(async () => {
     token: pairingToken,
     blocklist,
     store,
+    quarantineDir,
     onDownloadDetected: (info) => downloadEvents.push(info),
   });
   port = await listen(server, 0);

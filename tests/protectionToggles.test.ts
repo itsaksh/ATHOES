@@ -246,7 +246,7 @@ describe('quarantine streaming', () => {
     expect(scrambled.equals(payload)).toBe(false);
     expect(scrambled.length).toBe(payload.length);
 
-    await restoreFromQuarantine(quarantinePath, original);
+    await restoreFromQuarantine(quarantinePath, original, quarantineDir);
     const restored = await readFile(original);
     expect(restored.equals(payload)).toBe(true);
   }, 20000);
@@ -257,7 +257,7 @@ describe('quarantine streaming', () => {
     await writeFile(original, '');
 
     const quarantinePath = await moveToQuarantine(original, quarantineDir, 'empty-1');
-    await restoreFromQuarantine(quarantinePath, original);
+    await restoreFromQuarantine(quarantinePath, original, quarantineDir);
 
     const { readFile } = await import('fs/promises');
     expect((await readFile(original)).length).toBe(0);

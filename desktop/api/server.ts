@@ -5,7 +5,7 @@ import type { ThreatIntelSource } from '../intel/types';
 import type { Store } from '../database/store';
 import { checkUrl } from '../scanner/urlScanner';
 import { assessUrl, WebAction } from '../scanner/webRisk';
-import { restoreFromQuarantine, deleteQuarantined } from '../scanner/quarantine';
+import { restoreFromQuarantine, deleteQuarantined, QuarantinePathError } from '../scanner/quarantine';
 import type { DownloadsWatcher } from '../watcher/downloadsWatcher';
 
 export const API_HOST = '127.0.0.1';
@@ -24,6 +24,8 @@ export interface ServerDeps {
   token: PairingToken;
   blocklist: ThreatIntelSource;
   store: Store;
+  /** Where quarantined files live — required to safely validate restore/delete paths. */
+  quarantineDir?: string;
   watcher?: DownloadsWatcher;
   onDownloadDetected?: (info: { url: string; filename: string }) => void;
   /** Indicator counts for the authenticated status endpoint. */
@@ -225,13 +227,17 @@ export function createApiServer(deps: ServerDeps): Server {
 
       const restoreMatch = url.pathname.match(/^\/api\/quarantine\/([\w-]+)\/restore$/);
       if (req.method === 'POST' && restoreMatch) {
+        if (!deps.quarantineDir) {
+          send(res, 500, { error: 'quarantine directory not configured' }, origin);
+          return;
+        }
         const record = store.getQuarantineRecord(restoreMatch[1]);
         if (!record || record.restored) {
           send(res, 404, { error: 'not found' }, origin);
           return;
         }
         deps.watcher?.suppressNextScan(record.originalPath);
-        await restoreFromQuarantine(record.quarantinePath, record.originalPath);
+        await restoreFromQuarantine(record.quarantinePath, record.originalPath, deps.quarantineDir);
         store.markRestored(record.id);
         send(res, 200, { restored: true }, origin);
         return;
@@ -239,12 +245,16 @@ export function createApiServer(deps: ServerDeps): Server {
 
       const deleteMatch = url.pathname.match(/^\/api\/quarantine\/([\w-]+)\/delete$/);
       if (req.method === 'POST' && deleteMatch) {
+        if (!deps.quarantineDir) {
+          send(res, 500, { error: 'quarantine directory not configured' }, origin);
+          return;
+        }
         const record = store.getQuarantineRecord(deleteMatch[1]);
         if (!record) {
           send(res, 404, { error: 'not found' }, origin);
           return;
         }
-        if (!record.restored) await deleteQuarantined(record.quarantinePath);
+        if (!record.restored) await deleteQuarantined(record.quarantinePath, deps.quarantineDir);
         store.removeQuarantineRecord(record.id);
         send(res, 200, { deleted: true }, origin);
         return;
@@ -252,6 +262,11 @@ export function createApiServer(deps: ServerDeps): Server {
 
       send(res, 404, { error: 'not found' }, origin);
     } catch (err) {
+      if (err instanceof QuarantinePathError) {
+        console.error('[ATHOES api] rejected quarantine path', err.message);
+        send(res, 400, { error: 'invalid quarantine path' }, origin);
+        return;
+      }
       console.error('[ATHOES api] request failed', err);
       send(res, 500, { error: 'internal error', id: randomUUID() }, origin);
     }

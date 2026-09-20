@@ -140,7 +140,7 @@ describe('quarantine', () => {
     await expect(hashFile(original)).rejects.toThrow();
 
     const restored = path.join(dir, 'restored.exe');
-    await restoreFromQuarantine(qPath, restored);
+    await restoreFromQuarantine(qPath, restored, qDir);
     const restoredContent = await import('fs/promises').then((m) => m.readFile(restored));
     expect(restoredContent.equals(content)).toBe(true);
   });

@@ -7,6 +7,7 @@ import { registerQuarantineHandlers } from './ipc/quarantineHandlers';
 import { registerSettingsHandlers, reconcileWatcher } from './ipc/settingsHandlers';
 import { registerPairingHandlers } from './ipc/pairingHandlers';
 import { registerScanHandlers } from './ipc/scanHandlers';
+import { registerSafetyHandlers } from './ipc/safetyHandlers';
 
 import { ThreatIntel } from './intel/threatIntel';
 import { seedThreatIntel } from './intel/seed';
@@ -185,6 +186,7 @@ app.whenReady().then(async () => {
     token,
     blocklist,
     store: localStore,
+    quarantineDir,
     watcher,
     onDownloadDetected,
     intelStats: () => blocklist.stats(),
@@ -222,10 +224,11 @@ app.whenReady().then(async () => {
   console.log(`[ATHOES] localhost API listening on 127.0.0.1:${boundPort}`);
 
   registerStatusHandlers(ipcMain, localStore);
-  registerQuarantineHandlers(ipcMain, localStore, watcher);
+  registerQuarantineHandlers(ipcMain, localStore, watcher, quarantineDir);
   registerSettingsHandlers(ipcMain, localStore, watcher);
   registerPairingHandlers(ipcMain, token, boundPort);
   registerScanHandlers(ipcMain, watcher, () => mainWindow);
+  registerSafetyHandlers(ipcMain, localStore);
 
   mainWindow = createMainWindow();
   createTray(

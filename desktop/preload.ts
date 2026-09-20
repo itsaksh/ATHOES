@@ -17,6 +17,9 @@ const ALLOWED_INVOKE_CHANNELS = [
   'athoes:get-pairing-info',
   'athoes:rotate-pairing-token',
   'athoes:scan-file-picker',
+  'athoes:query-activity',
+  'athoes:get-scan-detail',
+  'athoes:get-quarantine-detail',
 ] as const;
 type AllowedInvokeChannel = (typeof ALLOWED_INVOKE_CHANNELS)[number];
 
@@ -40,6 +43,9 @@ const athoesApi = {
   getPairingInfo: () => safeInvoke('athoes:get-pairing-info'),
   rotatePairingToken: () => safeInvoke('athoes:rotate-pairing-token'),
   pickAndScanFile: () => safeInvoke('athoes:scan-file-picker'),
+  queryActivity: (options?: Record<string, unknown>) => safeInvoke('athoes:query-activity', options),
+  getScanDetail: (id: string) => safeInvoke('athoes:get-scan-detail', id),
+  getQuarantineDetail: (id: string) => safeInvoke('athoes:get-quarantine-detail', id),
   onEvent: (callback: (event: unknown) => void) => {
     const listener = (_electronEvent: unknown, payload: unknown) => callback(payload);
     ipcRenderer.on(EVENT_CHANNEL, listener);

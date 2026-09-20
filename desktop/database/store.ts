@@ -3,8 +3,9 @@ import { readFile, rename, mkdir, access } from 'fs/promises';
 import * as path from 'path';
 import { openDatabase } from './migrations';
 import type { ScanResult, QuarantineRecord, Verdict } from '../scanner/types';
-import type { Confidence, RiskLevel } from '../risk/types';
+import type { Confidence, RiskLevel, RiskAssessmentResult } from '../risk/types';
 import type { ScanReason } from '../scanner/types';
+import { assessRisk, verdictFromRiskLevel } from '../risk/engine';
 
 export interface AthoesSettings {
   protectionEnabled: boolean;
@@ -16,6 +17,15 @@ export interface AthoesSettings {
   scanNotificationsEnabled: boolean;
 }
 
+/** Filter/sort options for the File Safety Center's activity query. */
+export interface ActivityQueryOptions {
+  limit?: number;
+  riskLevel?: RiskLevel;
+  quarantinedOnly?: boolean;
+  search?: string;
+  sort?: 'newest' | 'oldest' | 'risk';
+}
+
 // Shape of the pre-SQLite state.json file, kept only so a still-existing one
 // can be imported once when a user upgrades into this version.
 interface LegacyStoreShape {
@@ -25,6 +35,49 @@ interface LegacyStoreShape {
 }
 
 const MAX_SCAN_HISTORY = 500;
+/** Upper bound on a renderer-requested activity page, so one call can't ask for everything. */
+const MAX_ACTIVITY_QUERY_LIMIT = 500;
+
+/** Escapes SQL LIKE wildcards so a searched `%` or `_` is matched literally. */
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+/**
+ * Fills in risk fields for scan history written before Phase 3 existed.
+ *
+ * Those rows have NULL riskLevel/riskScore/confidence — migration v3 added the
+ * columns without back-filling, deliberately, because inventing a score would
+ * have been a lie. But they DO still carry the `reasons` the scanners produced
+ * and the `verdict` derived from them, and the Risk Engine is pure: replaying
+ * `assessRisk` over the same evidence yields the same assessment it would have
+ * produced at the time. That is not a second scoring system and not an
+ * inference — it is the one engine, re-run on persisted evidence, exactly as
+ * the risk-detail view and the quarantine list already do.
+ *
+ * Two rules keep this honest:
+ *
+ *  1. A persisted assessment always wins. This only ever fills a NULL.
+ *  2. The replay is only trusted when it AGREES with the verdict recorded at
+ *     scan time. If a row says `malicious` but its evidence now replays to
+ *     CLEAN — a truncated or partially-written row — the row is left
+ *     unassessed rather than downgraded. Showing "Safe" for something recorded
+ *     as a threat is the one failure mode worth refusing outright.
+ */
+function withDerivedRisk(result: ScanResult): ScanResult {
+  if (result.riskLevel !== null) return result;
+
+  const replayed = assessRisk(result.reasons, result.fileName);
+  if (verdictFromRiskLevel(replayed.riskLevel) !== result.verdict) return result;
+
+  return {
+    ...result,
+    riskLevel: replayed.riskLevel,
+    riskScore: replayed.score,
+    confidence: replayed.confidence,
+  };
+}
+
 const MAX_WEB_EVENT_HISTORY = 500;
 
 /**
@@ -372,6 +425,79 @@ export class Store {
     return rows.map(rowToScanResult);
   }
 
+  /** Single scan lookup by id, for the Safety Center's risk-detail view. */
+  getScanResult(id: string): ScanResult | null {
+    const row = this.db.prepare('SELECT * FROM scans WHERE id = ?').get(id) as unknown as ScanRow | undefined;
+    return row ? withDerivedRisk(rowToScanResult(row)) : null;
+  }
+
+  /**
+   * Filtered, searched, sorted view over scan history for the File Safety
+   * Center. Additive alongside getRecentActivity — the simple dashboard list
+   * keeps using that unchanged; this is the richer query the new UI needs.
+   *
+   * `search` matches a case-insensitive substring of the file name or a
+   * substring of the sha256 hash. Nothing here ever touches file contents.
+   */
+  queryActivity(options: ActivityQueryOptions = {}): ScanResult[] {
+    const { riskLevel, quarantinedOnly, search, sort = 'newest' } = options;
+
+    // These options arrive from the renderer, so treat them as untrusted.
+    // Values are always bound as parameters (never interpolated), and the
+    // ORDER BY below is chosen from a fixed set rather than built from input,
+    // so the remaining job is just to keep a nonsense limit from turning into
+    // an unbounded or negative query.
+    const requestedLimit = Number(options.limit);
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(Math.trunc(requestedLimit), 1), MAX_ACTIVITY_QUERY_LIMIT)
+      : 50;
+
+    const clauses: string[] = [];
+    const params: string[] = [];
+
+    // Only predicates that read real columns go to SQL. Risk filtering and
+    // risk sorting deliberately do NOT: for pre-Phase-3 rows the riskLevel
+    // and riskScore columns are NULL and the real values are derived on read
+    // (see withDerivedRisk). Filtering in SQL would make those rows visible
+    // in the unfiltered list but vanish the moment a risk filter was applied,
+    // and sort them to the bottom regardless of how dangerous they are.
+    if (quarantinedOnly) {
+      clauses.push('quarantined = 1');
+    }
+    if (search && search.trim().length > 0) {
+      // Escape LIKE's own wildcards so a search for "%" or "_" means those
+      // literal characters rather than "match everything".
+      clauses.push("(LOWER(fileName) LIKE ? ESCAPE '\\' OR LOWER(sha256) LIKE ? ESCAPE '\\')");
+      const needle = `%${escapeLikePattern(search.trim().toLowerCase())}%`;
+      params.push(needle, needle);
+    }
+
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const orderBy = sort === 'oldest' ? 'scannedAt ASC' : 'scannedAt DESC';
+
+    // Scan history is capped at MAX_SCAN_HISTORY rows, so reading the matching
+    // set and finishing the risk-aware work in JS is bounded and cheap.
+    const rows = this.db
+      .prepare(`SELECT * FROM scans ${where} ORDER BY ${orderBy} LIMIT ?`)
+      .all(...params, MAX_SCAN_HISTORY) as unknown as ScanRow[];
+
+    let results = rows.map(rowToScanResult).map(withDerivedRisk);
+
+    if (riskLevel) {
+      results = results.filter((r) => r.riskLevel === riskLevel);
+    }
+
+    if (sort === 'risk') {
+      // A row that could not be assessed sorts below every assessed one
+      // rather than pretending to be zero-risk.
+      results.sort(
+        (a, b) => (b.riskScore ?? -1) - (a.riskScore ?? -1) || b.scannedAt.localeCompare(a.scannedAt),
+      );
+    }
+
+    return results.slice(0, limit);
+  }
+
   addQuarantineRecord(record: QuarantineRecord): void {
     this.db
       .prepare(
@@ -404,6 +530,22 @@ export class Store {
       | QuarantineRow
       | undefined;
     return row ? rowToQuarantineRecord(row) : null;
+  }
+
+  /**
+   * The quarantine list enriched with each item's full Risk Engine
+   * breakdown (level, score, confidence, evidence, sources). Nothing new is
+   * stored to produce this — `risk` is recomputed on read by replaying the
+   * same deterministic `assessRisk` the Downloads watcher already called at
+   * scan time, against the reasons and file name already persisted on the
+   * record. This is the Safety Center's only source for quarantine risk
+   * detail; the underlying `quarantine` table is unchanged.
+   */
+  getQuarantineListWithRisk(): (QuarantineRecord & { risk: RiskAssessmentResult })[] {
+    return this.getQuarantineList().map((record) => ({
+      ...record,
+      risk: assessRisk(record.reasons, record.fileName),
+    }));
   }
 
   markRestored(id: string): void {

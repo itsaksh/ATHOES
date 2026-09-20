@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import StatCard from './components/StatCard';
 import Toggle from './components/Toggle';
 import ActivityList from './components/ActivityList';
-import QuarantineList from './components/QuarantineList';
-import type { ScanResult, QuarantineRecord } from '../desktop/scanner/types';
+import QuarantineList, { type QuarantineRecordWithRisk } from './components/QuarantineList';
+import SafetyCenter from './components/SafetyCenter';
+import type { ScanResult } from '../desktop/scanner/types';
 
 interface Status {
   protectionEnabled: boolean;
@@ -26,17 +27,18 @@ interface PairingInfo {
   tokenFilePath: string;
 }
 
-type Tab = 'dashboard' | 'quarantine' | 'settings';
+type Tab = 'dashboard' | 'safety' | 'quarantine' | 'settings';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [status, setStatus] = useState<Status | null>(null);
   const [activity, setActivity] = useState<ScanResult[]>([]);
-  const [quarantine, setQuarantine] = useState<QuarantineRecord[]>([]);
+  const [quarantine, setQuarantine] = useState<QuarantineRecordWithRisk[]>([]);
   const [pairing, setPairing] = useState<PairingInfo | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [safetyRefreshToken, setSafetyRefreshToken] = useState(0);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -51,7 +53,7 @@ export default function App() {
     ]);
     setStatus(s as Status);
     setActivity(a as ScanResult[]);
-    setQuarantine(q as QuarantineRecord[]);
+    setQuarantine(q as QuarantineRecordWithRisk[]);
   }, []);
 
   useEffect(() => {
@@ -65,7 +67,8 @@ export default function App() {
       }
       if (event?.type === 'quarantine' || event?.type === 'scan') {
         window.athoes.getStatus().then((s) => setStatus(s as Status));
-        window.athoes.getQuarantine().then((q) => setQuarantine(q as QuarantineRecord[]));
+        window.athoes.getQuarantine().then((q) => setQuarantine(q as QuarantineRecordWithRisk[]));
+        setSafetyRefreshToken((v) => v + 1);
       }
       if (event?.type === 'download-detected') {
         showToast(`Web download detected: ${event.info.filename || event.info.url}`);
@@ -92,6 +95,7 @@ export default function App() {
       if (result) {
         showToast(`Scanned ${(result as ScanResult).fileName}: ${(result as ScanResult).verdict}`);
         refreshAll();
+        setSafetyRefreshToken((v) => v + 1);
       }
     } finally {
       setScanning(false);
@@ -140,6 +144,9 @@ export default function App() {
         <button className={`tab${tab === 'dashboard' ? ' active' : ''}`} onClick={() => setTab('dashboard')}>
           Dashboard
         </button>
+        <button className={`tab${tab === 'safety' ? ' active' : ''}`} onClick={() => setTab('safety')}>
+          File Safety Center
+        </button>
         <button className={`tab${tab === 'quarantine' ? ' active' : ''}`} onClick={() => setTab('quarantine')}>
           Quarantine {quarantine.length > 0 ? `(${quarantine.length})` : ''}
         </button>
@@ -172,6 +179,21 @@ export default function App() {
 
             <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>{status.disclaimer}</p>
           </>
+        )}
+
+        {tab === 'safety' && status && (
+          <SafetyCenter
+            protection={{
+              protectionEnabled: status.protectionEnabled,
+              realTimeProtectionEnabled: status.realTimeProtectionEnabled,
+              downloadProtectionEnabled: status.downloadProtectionEnabled,
+              quarantined: status.quarantined,
+              lastScan: status.lastScan,
+            }}
+            scanning={scanning}
+            onScanFile={handleScanFile}
+            refreshToken={safetyRefreshToken}
+          />
         )}
 
         {tab === 'quarantine' && (

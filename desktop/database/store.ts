@@ -4,6 +4,7 @@ import * as path from 'path';
 import { openDatabase } from './migrations';
 import type { ScanResult, QuarantineRecord, Verdict } from '../scanner/types';
 import type { Confidence, RiskLevel } from '../risk/types';
+import type { ScanReason } from '../scanner/types';
 
 export interface AthoesSettings {
   protectionEnabled: boolean;
@@ -24,6 +25,55 @@ interface LegacyStoreShape {
 }
 
 const MAX_SCAN_HISTORY = 500;
+const MAX_WEB_EVENT_HISTORY = 500;
+
+/**
+ * One recorded web-protection decision.
+ *
+ * Note what is NOT here: no full URL, no path, no query string, no fragment,
+ * no page content, no referrer. Hostname and scheme are the minimum needed to
+ * explain to the user why ATHOES warned them, and nothing more is kept.
+ */
+export interface WebEvent {
+  id: string;
+  occurredAt: string;
+  hostname: string;
+  scheme: string;
+  riskLevel: RiskLevel;
+  riskScore: number;
+  confidence: Confidence;
+  action: string;
+  intelMatched: boolean;
+  reasons: ScanReason[];
+}
+
+interface WebEventRow {
+  id: string;
+  occurredAt: string;
+  hostname: string;
+  scheme: string;
+  riskLevel: string;
+  riskScore: number;
+  confidence: string;
+  action: string;
+  intelMatched: number;
+  reasons: string;
+}
+
+function rowToWebEvent(row: WebEventRow): WebEvent {
+  return {
+    id: row.id,
+    occurredAt: row.occurredAt,
+    hostname: row.hostname,
+    scheme: row.scheme,
+    riskLevel: row.riskLevel as RiskLevel,
+    riskScore: row.riskScore,
+    confidence: row.confidence as Confidence,
+    action: row.action,
+    intelMatched: !!row.intelMatched,
+    reasons: JSON.parse(row.reasons),
+  };
+}
 
 function defaultSettings(watchedFolder: string): AthoesSettings {
   return {
@@ -362,6 +412,56 @@ export class Store {
 
   removeQuarantineRecord(id: string): void {
     this.db.prepare('DELETE FROM quarantine WHERE id = ?').run(id);
+  }
+
+  // ------------------------------------------------- web protection history
+
+  /** Records one web-protection decision. Hostname and scheme only — see WebEvent. */
+  addWebEvent(event: WebEvent): void {
+    this.db
+      .prepare(
+        `INSERT INTO web_events (id, occurredAt, hostname, scheme, riskLevel, riskScore, confidence, action, intelMatched, reasons)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        event.id,
+        event.occurredAt,
+        event.hostname,
+        event.scheme,
+        event.riskLevel,
+        event.riskScore,
+        event.confidence,
+        event.action,
+        toInt(event.intelMatched),
+        JSON.stringify(event.reasons),
+      );
+
+    // Bounded the same way scan history is.
+    this.db
+      .prepare(
+        `DELETE FROM web_events WHERE id NOT IN (SELECT id FROM web_events ORDER BY occurredAt DESC LIMIT ?)`,
+      )
+      .run(MAX_WEB_EVENT_HISTORY);
+  }
+
+  getRecentWebEvents(limit = 50): WebEvent[] {
+    const rows = this.db
+      .prepare('SELECT * FROM web_events ORDER BY occurredAt DESC LIMIT ?')
+      .all(limit) as unknown as WebEventRow[];
+    return rows.map(rowToWebEvent);
+  }
+
+  /** Counts of web decisions, for the dashboard and the extension popup. */
+  getWebStats(): { assessed: number; blocked: number; warned: number } {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS assessed,
+                SUM(CASE WHEN action = 'block' THEN 1 ELSE 0 END) AS blocked,
+                SUM(CASE WHEN action IN ('warn', 'warn-strongly') THEN 1 ELSE 0 END) AS warned
+         FROM web_events`,
+      )
+      .get() as { assessed: number; blocked: number | null; warned: number | null };
+    return { assessed: row.assessed, blocked: row.blocked ?? 0, warned: row.warned ?? 0 };
   }
 
   /**

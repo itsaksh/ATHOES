@@ -104,6 +104,32 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 5,
+    name: 'add Phase 5 web protection event history',
+    up(db) {
+      // Additive. Deliberately stores HOSTNAME AND SCHEME ONLY — never the
+      // path, query string or fragment, which routinely carry session tokens,
+      // search terms and other things a security tool has no business
+      // retaining. This is a protection log, not browsing history.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS web_events (
+          id TEXT PRIMARY KEY,
+          occurredAt TEXT NOT NULL,
+          hostname TEXT NOT NULL,
+          scheme TEXT NOT NULL,
+          riskLevel TEXT NOT NULL,
+          riskScore INTEGER NOT NULL,
+          confidence TEXT NOT NULL,
+          action TEXT NOT NULL,
+          intelMatched INTEGER NOT NULL DEFAULT 0,
+          reasons TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_web_events_occurredAt ON web_events(occurredAt DESC);
+        CREATE INDEX IF NOT EXISTS idx_web_events_hostname ON web_events(hostname);
+      `);
+    },
+  },
 ];
 
 /**

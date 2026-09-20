@@ -4,6 +4,7 @@ import type { PairingToken } from './token';
 import type { ThreatIntelSource } from '../intel/types';
 import type { Store } from '../database/store';
 import { checkUrl } from '../scanner/urlScanner';
+import { assessUrl, WebAction } from '../scanner/webRisk';
 import { restoreFromQuarantine, deleteQuarantined } from '../scanner/quarantine';
 import type { DownloadsWatcher } from '../watcher/downloadsWatcher';
 
@@ -27,6 +28,8 @@ export interface ServerDeps {
   onDownloadDetected?: (info: { url: string; filename: string }) => void;
   /** Indicator counts for the authenticated status endpoint. */
   intelStats?: () => { sha256: number; domain: number; total: number };
+  /** Records a web-protection decision in local history. */
+  onWebAssessment?: (assessment: ReturnType<typeof assessUrl>) => void;
 }
 
 function send(res: ServerResponse, status: number, body: unknown, origin: string | undefined): void {
@@ -135,6 +138,68 @@ export function createApiServer(deps: ServerDeps): Server {
         };
         deps.onDownloadDetected?.(info);
         send(res, 202, { received: true }, origin);
+        return;
+      }
+
+      // Phase 5: full web risk assessment for a navigation. The extension
+      // calls this per main-frame navigation; the URL is analyzed in memory
+      // and never stored in full, fetched, or sent anywhere.
+      if (req.method === 'POST' && url.pathname === '/api/web/assess') {
+        const body = await readJsonBody(req);
+        const targetUrl = typeof body.url === 'string' ? body.url : '';
+
+        // Web protection off means ATHOES makes no protection decision at
+        // all - not "assessed and allowed", but "did not assess".
+        if (!webProtectionActive(store)) {
+          send(
+            res,
+            200,
+            {
+              enabled: false,
+              action: WebAction.ALLOW,
+              blocked: false,
+              warn: false,
+              riskLevel: null,
+              score: null,
+              hostname: null,
+              reasons: [],
+            },
+            origin,
+          );
+          return;
+        }
+
+        const assessment = assessUrl(targetUrl, blocklist);
+        deps.onWebAssessment?.(assessment);
+
+        // Only what the extension needs to act and to explain itself. No
+        // indicator inventory, no evidence weights, no internal scoring
+        // details beyond the score itself.
+        send(
+          res,
+          200,
+          {
+            enabled: true,
+            action: assessment.action,
+            blocked: assessment.blocked,
+            warn: assessment.warn,
+            riskLevel: assessment.riskLevel,
+            score: assessment.score,
+            confidence: assessment.confidence,
+            hostname: assessment.hostname,
+            intelMatched: assessment.intelMatched,
+            matchedIndicator: assessment.matchedIndicator,
+            reasons: assessment.reasons.map((r) => ({ code: r.code, message: r.message, severity: r.severity })),
+          },
+          origin,
+        );
+        return;
+      }
+
+      // Phase 5, additive and read-only: recent web-protection decisions.
+      if (req.method === 'GET' && url.pathname === '/api/web/history') {
+        const limit = Number(url.searchParams.get('limit') ?? '50');
+        send(res, 200, { events: store.getRecentWebEvents(Number.isFinite(limit) ? limit : 50) }, origin);
         return;
       }
 

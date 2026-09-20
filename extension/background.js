@@ -56,21 +56,95 @@ async function recordBlock(hostname) {
   await chrome.storage.local.set({ athoesBlockedCount: athoesBlockedCount + 1, athoesRecentBlocks: recent });
 }
 
+/**
+ * Asks the ATHOES desktop app to assess a URL.
+ *
+ * All analysis lives in the desktop app so there is one Risk Engine and one
+ * set of rules, unit-tested in one place. This goes to 127.0.0.1 only — the
+ * URL never leaves the machine.
+ *
+ * Returns null when the desktop app cannot be reached, which is the signal to
+ * fall back to the cached known-malicious list below.
+ */
+async function assessUrlWithAthoes(url) {
+  try {
+    return await apiFetch('/api/web/assess', { method: 'POST', body: JSON.stringify({ url }) });
+  } catch {
+    return null;
+  }
+}
+
+/** Builds the interstitial URL, carrying only what the page needs to explain itself. */
+function interstitialUrl({ url, hostname, mode, riskLevel, score, intelMatched, reasons }) {
+  const params = new URLSearchParams({
+    url,
+    host: hostname,
+    mode,
+    risk: riskLevel || '',
+    score: score === null || score === undefined ? '' : String(score),
+    intel: intelMatched ? '1' : '0',
+    ts: String(Date.now()),
+  });
+  // Cap the reason list so the interstitial URL stays a sane length.
+  for (const reason of (reasons || []).slice(0, 4)) params.append('reason', reason.message);
+  return chrome.runtime.getURL(`blocked.html?${params.toString()}`);
+}
+
 chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   if (details.frameId !== 0) return; // main frame only
   if (!(await webProtectionEnabled())) return;
 
-  let hostname;
+  let parsed;
   try {
-    hostname = new URL(details.url).hostname;
+    parsed = new URL(details.url);
   } catch {
     return;
   }
+  // Only ordinary web navigations. Never act on the extension's own pages,
+  // chrome:// internals, file:// or data: URLs.
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+  const hostname = parsed.hostname;
   if (!hostname) return;
 
-  const { athoesDomains = [], athoesAllowOnce = {} } = await chrome.storage.local.get(['athoesDomains', 'athoesAllowOnce']);
+  const { athoesAllowOnce = {} } = await chrome.storage.local.get(['athoesAllowOnce']);
   if (athoesAllowOnce[details.url] && Date.now() - athoesAllowOnce[details.url] < 5 * 60 * 1000) return;
 
+  const assessment = await assessUrlWithAthoes(details.url);
+
+  if (assessment) {
+    // The desktop app reports protection is off — respect that and do nothing.
+    if (assessment.enabled === false) return;
+    if (!assessment.blocked && !assessment.warn) return;
+
+    if (assessment.blocked) {
+      await recordBlock(hostname);
+      chrome.notifications.create({
+        type: 'basic',
+        iconUrl: 'icons/icon-128.png',
+        title: 'ATHOES blocked a site',
+        message: `${hostname} matched a known-malicious domain indicator.`,
+      });
+    }
+
+    chrome.tabs.update(details.tabId, {
+      url: interstitialUrl({
+        url: details.url,
+        hostname,
+        mode: assessment.blocked ? 'block' : 'warn',
+        riskLevel: assessment.riskLevel,
+        score: assessment.score,
+        intelMatched: assessment.intelMatched,
+        reasons: assessment.reasons,
+      }),
+    });
+    return;
+  }
+
+  // Desktop app unreachable. Fall back to the cached known-malicious list so
+  // protection against known-bad domains survives ATHOES being closed. Only
+  // confirmed intelligence blocks here — structural heuristics need the
+  // desktop analyzer and are simply skipped.
+  const { athoesDomains = [] } = await chrome.storage.local.get(['athoesDomains']);
   const match = hostMatchesBlocklist(hostname, athoesDomains);
   if (!match) return;
 
@@ -82,10 +156,17 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
     message: `${hostname} is a known-malicious domain.`,
   });
 
-  const blockedUrl = chrome.runtime.getURL(
-    `blocked.html?url=${encodeURIComponent(details.url)}&host=${encodeURIComponent(hostname)}&label=${encodeURIComponent(match)}`,
-  );
-  chrome.tabs.update(details.tabId, { url: blockedUrl });
+  chrome.tabs.update(details.tabId, {
+    url: interstitialUrl({
+      url: details.url,
+      hostname,
+      mode: 'block',
+      riskLevel: 'MALICIOUS',
+      score: null,
+      intelMatched: true,
+      reasons: [{ message: 'Domain matched your local ATHOES known-malicious list (offline check).' }],
+    }),
+  });
 });
 
 chrome.downloads.onCreated.addListener(async (item) => {

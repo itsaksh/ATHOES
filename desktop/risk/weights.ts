@@ -19,6 +19,19 @@ import { EvidenceSource, EvidenceStrength, RiskLevel } from './types';
  *   info      (5)   <- was `info`     : several together stay inside LOW_RISK
  */
 export const INFORMATIONAL_WEIGHT = 5;
+/**
+ * Phase 5. A tier below WEAK, for structural URL signals.
+ *
+ * WEAK_WEIGHT equals the SUSPICIOUS floor, so a lone weak signal shows the
+ * user a warning. That is right for a file (a bare `.exe` deserves a flag)
+ * and wrong for a URL: plenty of legitimate sites are served over IP
+ * addresses, on odd ports, or from long hostnames, and warning on any one of
+ * those would train people to click through interstitials.
+ *
+ * At 10, one structural signal lands in LOW_RISK (allowed, recorded), two
+ * reach SUSPICIOUS, and seven reach HIGH_RISK.
+ */
+export const LOW_SIGNAL_WEIGHT = 10;
 export const WEAK_WEIGHT = 20;
 export const MEDIUM_WEIGHT = 30;
 export const CONFIRMED_WEIGHT = 100;
@@ -48,6 +61,12 @@ const informational = (source: EvidenceSource): RuleDefinition => ({
   source,
   strength: EvidenceStrength.INFORMATIONAL,
   weight: INFORMATIONAL_WEIGHT,
+});
+/** Weak in kind, but worth less than a file-level weak signal. See LOW_SIGNAL_WEIGHT. */
+const lowSignal = (source: EvidenceSource): RuleDefinition => ({
+  source,
+  strength: EvidenceStrength.WEAK,
+  weight: LOW_SIGNAL_WEIGHT,
 });
 
 export const RULE_CATALOGUE: Readonly<Record<string, RuleDefinition>> = Object.freeze({
@@ -81,6 +100,32 @@ export const RULE_CATALOGUE: Readonly<Record<string, RuleDefinition>> = Object.f
   'pe-too-large-to-analyze': informational(EvidenceSource.PE),
   'archive-unreadable': informational(EvidenceSource.ARCHIVE),
   'archive-too-large-to-read': informational(EvidenceSource.ARCHIVE),
+
+  // === Phase 5: web protection ============================================
+  // Only threat intelligence can take a URL to MALICIOUS. Every structural
+  // signal below is weighted so that no single one of them can.
+
+  // Local threat-intelligence matches.
+  'web-known-malicious-domain': confirmed(EvidenceSource.WEB),
+  'web-known-suspicious-domain': medium(EvidenceSource.WEB),
+
+  // Structural signals strong enough to warn about on their own.
+  'web-userinfo-credentials': medium(EvidenceSource.WEB),
+  'web-embedded-domain-in-subdomain': medium(EvidenceSource.WEB),
+  'web-suspicious-executable-path': medium(EvidenceSource.WEB),
+
+  // Structural signals that need corroboration — one alone is LOW_RISK.
+  'web-excessive-subdomains': lowSignal(EvidenceSource.WEB),
+  'web-long-hostname': lowSignal(EvidenceSource.WEB),
+  'web-excessive-url-length': lowSignal(EvidenceSource.WEB),
+  'web-excessive-hyphens': lowSignal(EvidenceSource.WEB),
+  'web-excessive-encoding': lowSignal(EvidenceSource.WEB),
+  'web-unusual-port': lowSignal(EvidenceSource.WEB),
+
+  // Contextual only: entirely normal for many legitimate sites.
+  'web-punycode-hostname': informational(EvidenceSource.WEB),
+  'web-ip-host': informational(EvidenceSource.WEB),
+  'web-insecure-transport': informational(EvidenceSource.WEB),
 });
 
 /**

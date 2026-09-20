@@ -17,6 +17,7 @@ import { createApiServer, listen, webProtectionActive } from './api/server';
 import { notifyScanResult, notifyUrlBlocked } from './notifications/notify';
 import { createTray } from './tray';
 import { checkUrl } from './scanner/urlScanner';
+import { randomUUID } from 'crypto';
 import { initLogger } from './logger';
 
 // Electron defaults app.getPath('userData') etc. to package.json's lowercase
@@ -187,6 +188,30 @@ app.whenReady().then(async () => {
     watcher,
     onDownloadDetected,
     intelStats: () => blocklist.stats(),
+    onWebAssessment: (assessment) => {
+      // Record only decisions worth keeping. A CLEAN navigation is the
+      // overwhelming majority of browsing and logging it would turn this
+      // into browsing history, which is exactly what it must not be.
+      if (assessment.riskLevel === 'CLEAN') return;
+      localStore.addWebEvent({
+        id: randomUUID(),
+        occurredAt: assessment.assessedAt,
+        hostname: assessment.hostname,
+        scheme: assessment.scheme,
+        riskLevel: assessment.riskLevel,
+        riskScore: assessment.score,
+        confidence: assessment.confidence,
+        action: assessment.action,
+        intelMatched: assessment.intelMatched,
+        reasons: assessment.reasons,
+      });
+      broadcast('athoes:event', {
+        type: 'web-assessment',
+        hostname: assessment.hostname,
+        riskLevel: assessment.riskLevel,
+        action: assessment.action,
+      });
+    },
   });
   // Retry on the SAME server instance — building a second one here left the
   // first allocated and unreferenced for the lifetime of the app.

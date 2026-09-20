@@ -31,6 +31,8 @@ export const EvidenceSource = {
   PE: 'pe',
   SCRIPT: 'script',
   ARCHIVE: 'archive',
+  /** Phase 5: URL/domain analysis from the browser protection path. */
+  WEB: 'web',
 } as const;
 export type EvidenceSource = (typeof EvidenceSource)[keyof typeof EvidenceSource];
 

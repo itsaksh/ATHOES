@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { IncidentDetail } from '../../desktop/incident/types';
 import { riskLevelClass, riskLevelLabel } from '../riskDisplay';
+import Analyst from './Analyst';
 
 interface Props {
   incidentId: string;
@@ -197,6 +198,13 @@ export default function Investigation({ incidentId, onBack }: Props) {
           </ul>
         </div>
       )}
+
+      {/*
+        AI analysis of THIS incident. Read-only and user-triggered: nothing
+        runs until the user asks, and nothing it returns alters the
+        investigation above it.
+      */}
+      <Analyst incidentId={incident.id} embedded />
 
       {incident.hasMissingRecords && (
         <p className="meta">

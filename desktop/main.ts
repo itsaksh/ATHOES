@@ -10,6 +10,7 @@ import { registerScanHandlers } from './ipc/scanHandlers';
 import { registerSafetyHandlers } from './ipc/safetyHandlers';
 import { registerIncidentHandlers } from './ipc/incidentHandlers';
 import { registerAnalyticsHandlers } from './ipc/analyticsHandlers';
+import { registerAnalystHandlers } from './ipc/analystHandlers';
 
 import { ThreatIntel } from './intel/threatIntel';
 import { seedThreatIntel } from './intel/seed';
@@ -233,6 +234,7 @@ app.whenReady().then(async () => {
   registerSafetyHandlers(ipcMain, localStore);
   registerIncidentHandlers(ipcMain, localStore);
   registerAnalyticsHandlers(ipcMain, localStore);
+  registerAnalystHandlers(ipcMain, localStore);
 
   mainWindow = createMainWindow();
   createTray(

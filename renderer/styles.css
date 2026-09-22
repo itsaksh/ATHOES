@@ -613,3 +613,177 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
 
 .analytics-notes { margin: 0 0 10px; padding-left: 18px; }
 .analytics-notes li { color: var(--text-muted); font-size: 12.5px; line-height: 1.6; margin-bottom: 5px; }
+
+/* ---------------------------------------------------------------------------
+   Phase 10 — AI Security Analyst
+   Visually quiet on purpose. The analyst explains; it must not look like it
+   outranks the deterministic verdicts shown elsewhere in the app.
+   --------------------------------------------------------------------------- */
+
+.analyst.embedded {
+  margin-top: 24px;
+}
+
+/* Secondary text inside the analyst panels.
+   Elsewhere in the app `.meta` is only ever styled as `.row .meta`, so a
+   `.meta` span outside a row inherits body text: same size, same colour. In a
+   recommendation that put the detail line immediately under its label in
+   identical type, and the two read as a single run-on sentence. */
+.analyst .meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.analyst-ask {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.analyst-input {
+  flex: 1;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text);
+  background: #fff;
+}
+
+.analyst-input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.analyst-result {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+
+.analyst-summary {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 18px;
+  color: var(--text);
+}
+
+.analyst-statements {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.analyst-statements li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0 6px 12px;
+  border-left: 2px solid var(--border);
+  margin-bottom: 4px;
+}
+
+/* The three kinds are colour-coded so an inference is never mistaken for a
+   finding at a glance. */
+.analyst-statements.observed li { border-left-color: var(--brand); }
+.analyst-statements.interpretation li { border-left-color: var(--warning); }
+.analyst-statements.unknown li { border-left-color: var(--border); }
+
+.analyst-text {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+  /* Untrusted strings: never let one long token break the layout. */
+  overflow-wrap: anywhere;
+}
+
+.analyst-statements.unknown .analyst-text { color: var(--text-muted); }
+
+.analyst-refs {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.analyst-ref {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #eef2ff;
+  color: var(--brand);
+  flex-shrink: 0;
+}
+
+.analyst-evidence {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.analyst-evidence li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.analyst-evidence li:last-child { border-bottom: none; }
+
+.analyst-evidence-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.analyst-review {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.analyst-review li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: var(--warning-bg);
+}
+
+/* The heading of a recommendation, so the label and its detail below read as
+   two distinct things rather than one run-on sentence. */
+.analyst-review li .analyst-text {
+  font-weight: 600;
+}
+
+.analyst-disclaimer {
+  margin: 18px 0 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.analyst-notice {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.analyst-notice strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 6px;
+  color: var(--text);
+}

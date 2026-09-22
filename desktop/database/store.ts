@@ -72,7 +72,7 @@ function escapeLikePattern(value: string): string {
  *     unassessed rather than downgraded. Showing "Safe" for something recorded
  *     as a threat is the one failure mode worth refusing outright.
  */
-function withDerivedRisk(result: ScanResult): ScanResult {
+export function withDerivedRisk(result: ScanResult): ScanResult {
   if (result.riskLevel !== null) return result;
 
   const replayed = assessRisk(result.reasons, result.fileName);
@@ -824,6 +824,56 @@ export class Store {
   countActionEvents(): number {
     const { n } = this.db.prepare('SELECT COUNT(*) AS n FROM action_events').get() as { n: number };
     return n;
+  }
+
+  /**
+   * Everything the analytics layer needs, in THREE queries.
+   *
+   * Analytics has to derive per-scan risk and per-scan quarantine state, and
+   * both derivations need data from other tables. Walking them row by row —
+   * as queryActivity does — would be two extra queries per scan. Here the
+   * related rows are fetched once and handed to the caller to index in
+   * memory, so the query count stays constant no matter how many scans there
+   * are.
+   *
+   * Read-only, and bounded by the same retention caps the writers enforce:
+   * scans 500, action events 2000. Quarantine is not capped but only grows on
+   * a real detection.
+   *
+   * `withDerivedRisk` is applied here so analytics sees exactly the risk
+   * values the Safety Center shows — including a NULL that the derivation
+   * deliberately refused to fill.
+   */
+  getAnalyticsSource(): {
+    scans: ScanResult[];
+    quarantine: QuarantineRecord[];
+    actions: ActionEvent[];
+    webEvents: WebEvent[];
+    indicatorCount: number;
+  } {
+    const scanRows = this.db
+      .prepare('SELECT * FROM scans ORDER BY scannedAt DESC LIMIT ?')
+      .all(MAX_SCAN_HISTORY) as unknown as ScanRow[];
+    const quarantineRows = this.db
+      .prepare('SELECT * FROM quarantine ORDER BY quarantinedAt DESC')
+      .all() as unknown as QuarantineRow[];
+    const actionRows = this.db
+      .prepare('SELECT * FROM action_events ORDER BY occurredAt DESC LIMIT ?')
+      .all(MAX_ACTION_EVENT_HISTORY) as unknown as ActionEventRow[];
+    const webRows = this.db
+      .prepare('SELECT * FROM web_events ORDER BY occurredAt DESC LIMIT ?')
+      .all(MAX_WEB_EVENT_HISTORY) as unknown as WebEventRow[];
+    const { n } = this.db
+      .prepare('SELECT COUNT(*) AS n FROM threat_indicators WHERE enabled = 1')
+      .get() as { n: number };
+
+    return {
+      scans: scanRows.map(rowToScanResult).map(withDerivedRisk),
+      quarantine: quarantineRows.map(rowToQuarantineRecord),
+      actions: actionRows.map(rowToActionEvent),
+      webEvents: webRows.map(rowToWebEvent),
+      indicatorCount: n,
+    };
   }
 
   /**

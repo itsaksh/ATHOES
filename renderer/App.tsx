@@ -4,6 +4,7 @@ import Toggle from './components/Toggle';
 import ActivityList from './components/ActivityList';
 import QuarantineList, { type QuarantineRecordWithRisk } from './components/QuarantineList';
 import SafetyCenter from './components/SafetyCenter';
+import Analytics from './components/Analytics';
 import type { ScanResult } from '../desktop/scanner/types';
 
 interface Status {
@@ -27,7 +28,7 @@ interface PairingInfo {
   tokenFilePath: string;
 }
 
-type Tab = 'dashboard' | 'safety' | 'quarantine' | 'settings';
+type Tab = 'dashboard' | 'safety' | 'analytics' | 'quarantine' | 'settings';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -147,6 +148,9 @@ export default function App() {
         <button className={`tab${tab === 'safety' ? ' active' : ''}`} onClick={() => setTab('safety')}>
           File Safety Center
         </button>
+        <button className={`tab${tab === 'analytics' ? ' active' : ''}`} onClick={() => setTab('analytics')}>
+          Analytics
+        </button>
         <button className={`tab${tab === 'quarantine' ? ' active' : ''}`} onClick={() => setTab('quarantine')}>
           Quarantine {quarantine.length > 0 ? `(${quarantine.length})` : ''}
         </button>
@@ -195,6 +199,8 @@ export default function App() {
             refreshToken={safetyRefreshToken}
           />
         )}
+
+        {tab === 'analytics' && <Analytics refreshToken={safetyRefreshToken} />}
 
         {tab === 'quarantine' && (
           <div className="card">

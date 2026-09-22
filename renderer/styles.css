@@ -546,3 +546,70 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   font-size: 13px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.15);
 }
+
+/* ── Phase 9: security analytics ─────────────────────────────────────── */
+
+.analytics-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+/* Horizontal bar list. Pure CSS — no charting dependency. */
+.bar-list { list-style: none; margin: 0; padding: 0; }
+.bar-list li {
+  display: grid;
+  grid-template-columns: minmax(90px, 40%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 12.5px;
+}
+/* Labels come from file names, hostnames and rule codes — attacker
+   influenced, so clamp them to one line rather than letting one stretch
+   the grid. */
+.bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.bar-track {
+  background: var(--border);
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+}
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: 999px;
+  min-width: 2px;
+}
+.bar-fill.risk-clean { background: var(--success); }
+.bar-fill.risk-low_risk { background: #60a5fa; }
+.bar-fill.risk-suspicious { background: var(--warning); }
+.bar-fill.risk-high_risk { background: #fb923c; }
+.bar-fill.risk-malicious { background: var(--danger); }
+.bar-fill.risk-unknown { background: var(--text-muted); }
+.bar-count { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 28px; text-align: right; }
+
+/* Daily activity columns. */
+.trend-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 140px;
+  overflow-x: auto;
+  padding-top: 8px;
+}
+.trend-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 26px; flex: 1; }
+.trend-bars { position: relative; width: 100%; height: 110px; display: flex; align-items: flex-end; justify-content: center; }
+.trend-bar { width: 60%; border-radius: 3px 3px 0 0; min-height: 2px; }
+.trend-bar.scans { background: var(--brand); opacity: 0.35; }
+.trend-bar.threats { background: var(--danger); position: absolute; bottom: 0; }
+.trend-date { font-size: 9.5px; color: var(--text-muted); white-space: nowrap; }
+
+.analytics-notes { margin: 0 0 10px; padding-left: 18px; }
+.analytics-notes li { color: var(--text-muted); font-size: 12.5px; line-height: 1.6; margin-bottom: 5px; }

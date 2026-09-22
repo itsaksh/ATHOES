@@ -22,6 +22,7 @@ const ALLOWED_INVOKE_CHANNELS = [
   'athoes:get-quarantine-detail',
   'athoes:list-incidents',
   'athoes:get-incident',
+  'athoes:get-analytics',
 ] as const;
 type AllowedInvokeChannel = (typeof ALLOWED_INVOKE_CHANNELS)[number];
 
@@ -50,6 +51,7 @@ const athoesApi = {
   getQuarantineDetail: (id: string) => safeInvoke('athoes:get-quarantine-detail', id),
   listIncidents: (options?: Record<string, unknown>) => safeInvoke('athoes:list-incidents', options),
   getIncident: (id: string) => safeInvoke('athoes:get-incident', id),
+  getAnalytics: (range?: string) => safeInvoke('athoes:get-analytics', range),
   onEvent: (callback: (event: unknown) => void) => {
     const listener = (_electronEvent: unknown, payload: unknown) => callback(payload);
     ipcRenderer.on(EVENT_CHANNEL, listener);

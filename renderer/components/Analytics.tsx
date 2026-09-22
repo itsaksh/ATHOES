@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { AnalyticsSnapshot, CountBucket, TrendPoint } from '../../desktop/analytics/types';
+import type { AnalyticsSnapshot } from '../../desktop/analytics/types';
+import { Metric, BarList, RiskBars, TrendChart } from './charts';
 
 const RANGES: { key: string; label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -19,79 +20,6 @@ const RANGES: { key: string; label: string }[] = [
  * ordinary escaped React text. They originate from attacker-controlled data,
  * so nothing here uses dangerouslySetInnerHTML.
  */
-
-function Metric({ label, value, tone }: { label: string; value: number | string; tone?: 'danger' | 'warning' }) {
-  return (
-    <div className="card stat-card">
-      <div className="label">{label}</div>
-      <div className={`value${tone ? ` ${tone}` : ''}`}>{value}</div>
-    </div>
-  );
-}
-
-/** Horizontal bars. A pure-CSS chart keeps this dependency-free and printable. */
-function BarList({ buckets, emptyText }: { buckets: CountBucket[]; emptyText: string }) {
-  if (buckets.length === 0) return <div className="empty small">{emptyText}</div>;
-  const max = Math.max(...buckets.map((b) => b.count), 1);
-  return (
-    <ul className="bar-list">
-      {buckets.map((b) => (
-        <li key={b.key}>
-          <span className="bar-label" title={b.label}>
-            {b.label}
-          </span>
-          <span className="bar-track">
-            <span className="bar-fill" style={{ width: `${Math.round((b.count / max) * 100)}%` }} />
-          </span>
-          <span className="bar-count">{b.count}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Risk distribution, coloured by level and proportional to the total. */
-function RiskBars({ buckets }: { buckets: AnalyticsSnapshot['riskDistribution'] }) {
-  const total = buckets.reduce((n, b) => n + b.count, 0);
-  if (total === 0) return <div className="empty small">No scans in this period.</div>;
-  return (
-    <ul className="bar-list">
-      {buckets.map((b) => (
-        <li key={b.key}>
-          <span className="bar-label">{b.label}</span>
-          <span className="bar-track">
-            <span
-              className={`bar-fill risk-${String(b.level).toLowerCase()}`}
-              style={{ width: `${Math.round((b.count / total) * 100)}%` }}
-            />
-          </span>
-          <span className="bar-count">{b.count}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Daily columns. Height is relative to the busiest day in the window. */
-function TrendChart({ points }: { points: TrendPoint[] }) {
-  if (points.length === 0) return <div className="empty small">No activity recorded in this period.</div>;
-  const max = Math.max(...points.map((p) => Math.max(p.scans, p.webEvents)), 1);
-  return (
-    <div className="trend-chart" role="img" aria-label="Daily security activity">
-      {points.map((p) => (
-        <div className="trend-day" key={p.date} title={`${p.date}: ${p.scans} scan(s), ${p.threats} threat(s), ${p.webEvents} web event(s)`}>
-          <div className="trend-bars">
-            <div className="trend-bar scans" style={{ height: `${Math.round((p.scans / max) * 100)}%` }} />
-            {p.threats > 0 && (
-              <div className="trend-bar threats" style={{ height: `${Math.round((p.threats / max) * 100)}%` }} />
-            )}
-          </div>
-          <div className="trend-date">{p.date.slice(5)}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export default function Analytics({ refreshToken }: { refreshToken: number }) {
   const [range, setRange] = useState('all-time');

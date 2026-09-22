@@ -6,6 +6,7 @@ import QuarantineList, { type QuarantineRecordWithRisk } from './components/Quar
 import SafetyCenter from './components/SafetyCenter';
 import Analytics from './components/Analytics';
 import Analyst from './components/Analyst';
+import Reports from './components/Reports';
 import type { ScanResult } from '../desktop/scanner/types';
 
 interface Status {
@@ -29,7 +30,7 @@ interface PairingInfo {
   tokenFilePath: string;
 }
 
-type Tab = 'dashboard' | 'safety' | 'analytics' | 'analyst' | 'quarantine' | 'settings';
+type Tab = 'dashboard' | 'safety' | 'analytics' | 'reports' | 'analyst' | 'quarantine' | 'settings';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -152,6 +153,9 @@ export default function App() {
         <button className={`tab${tab === 'analytics' ? ' active' : ''}`} onClick={() => setTab('analytics')}>
           Analytics
         </button>
+        <button className={`tab${tab === 'reports' ? ' active' : ''}`} onClick={() => setTab('reports')}>
+          Reports
+        </button>
         <button className={`tab${tab === 'analyst' ? ' active' : ''}`} onClick={() => setTab('analyst')}>
           AI Analyst
         </button>
@@ -205,6 +209,8 @@ export default function App() {
         )}
 
         {tab === 'analytics' && <Analytics refreshToken={safetyRefreshToken} />}
+
+        {tab === 'reports' && <Reports refreshToken={safetyRefreshToken} />}
 
         {tab === 'analyst' && <Analyst refreshToken={safetyRefreshToken} />}
 

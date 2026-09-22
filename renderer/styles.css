@@ -787,3 +787,108 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   margin-bottom: 6px;
   color: var(--text);
 }
+
+/* ---------------------------------------------------------------------------
+   Phase 11 — Security Reports
+   Uses the existing ATHOES visual system. Tables and findings only; the
+   premium visual overhaul is Phase 12.
+   --------------------------------------------------------------------------- */
+
+.reports .meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.report-section {
+  margin-bottom: 20px;
+}
+
+.report-note {
+  margin: 0 0 12px;
+}
+
+.report-notice {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.report-findings {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.report-findings li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  border-left: 3px solid var(--border);
+  background: var(--bg);
+}
+
+/* Coloured by the Risk Engine's own level, never by a severity a report
+   decided for itself. */
+.report-findings li.malicious { border-left-color: var(--danger); background: var(--danger-bg); }
+.report-findings li.suspicious { border-left-color: var(--warning); background: var(--warning-bg); }
+.report-findings li.unknown { border-left-color: var(--text-muted); }
+.report-findings li.clean { border-left-color: var(--brand); }
+
+.report-level {
+  flex-shrink: 0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.report-table-wrap {
+  overflow-x: auto;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.report-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.report-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  /* Untrusted strings: never let one long token break the layout. */
+  overflow-wrap: anywhere;
+}
+
+.report-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.report-notes {
+  list-style: disc;
+  margin: 6px 0 12px;
+  padding-left: 20px;
+}
+
+.report-notes li {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}

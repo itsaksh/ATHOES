@@ -34,43 +34,18 @@ import { TimeRange, type AnalyticsSnapshot } from '../analytics/types';
  * and timestamps.
  */
 
-/** Characters that can forge structure in a prompt or a terminal. */
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F]/g;
-/** Bidirectional overrides: invisible, and able to reorder displayed text. */
-const BIDI_CHARS = /[\u202A-\u202E\u2066-\u2069]/g;
-/** Windows absolute paths and UNC shares, in case any message ever embeds one. */
-const PATH_LIKE = /(?:[A-Za-z]:[\\/]|\\\\)[^\s"']*/g;
-
 /**
- * Normalizes one untrusted string.
+ * String sanitization lives in desktop/shared/sanitize.ts.
  *
- * Every string in a context originates from attacker-controlled data — a
- * downloaded file's name, a hostname, an archive entry. Each is stripped of
- * control and bidi characters, has any path-shaped substring removed, is
- * collapsed to single spaces and is truncated.
- *
- * This is defence in depth, not the primary defence: the renderer escapes
- * text anyway and no provider output is ever executed. It matters because
- * these strings may be serialized into a prompt, where a newline or a
- * fake heading is the injection primitive.
+ * The analyst and the Phase 11 Reports layer face the same hostile inputs —
+ * file names, archive entries, hostnames — and must treat them identically;
+ * two copies would eventually drift apart. `sanitizeText` is re-exported here
+ * because this module is where the sanitization boundary is enforced for the
+ * analyst, wherever the implementation happens to live.
  */
-export function sanitizeText(value: unknown, max: number = ANALYST_LIMITS.text): string {
-  if (typeof value !== 'string') return '';
-  const cleaned = value
-    .replace(CONTROL_CHARS, ' ')
-    .replace(BIDI_CHARS, '')
-    .replace(PATH_LIKE, '[path removed]')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned.length > max ? `${cleaned.slice(0, max - 1)}…` : cleaned;
-}
+import { sanitizeText, shortHash } from '../shared/sanitize';
 
-/** Short, stable handle for a digest. Never the full value. */
-function shortHash(sha256: string | undefined): string | null {
-  if (typeof sha256 !== 'string' || sha256.length < 12) return null;
-  return sha256.slice(0, 12);
-}
+export { sanitizeText, shortHash };
 
 function toEvidence(detail: IncidentDetail, subjectRef: string): AnalystEvidenceItem[] {
   return detail.evidence.slice(0, ANALYST_LIMITS.evidencePerSubject).map((item, index) => ({
@@ -85,7 +60,7 @@ function toEvidence(detail: IncidentDetail, subjectRef: string): AnalystEvidence
     ruleCode: sanitizeText(item.id, 80),
     source: sanitizeText(item.source, 40),
     strength: sanitizeText(item.strength, 40),
-    description: sanitizeText(item.message),
+    description: sanitizeText(item.message, ANALYST_LIMITS.text),
     subject: sanitizeText(item.subject, 120),
   }));
 }
@@ -105,14 +80,14 @@ export function toSubject(detail: IncidentDetail, ref: string): AnalystSubject {
     confidence: detail.confidence,
     quarantineState: detail.objectType === IncidentObjectType.FILE ? detail.state : null,
     quarantineStateDescription:
-      detail.objectType === IncidentObjectType.FILE ? sanitizeText(detail.stateDescription) : null,
+      detail.objectType === IncidentObjectType.FILE ? sanitizeText(detail.stateDescription, ANALYST_LIMITS.text) : null,
     sha256Prefix: shortHash(detail.primary.sha256),
     scheme: detail.primary.scheme ? sanitizeText(detail.primary.scheme, 16) : null,
     intelMatched: detail.evidence.some((e) => e.source === 'hash' || e.id.includes('intel')),
     evidence: toEvidence(detail, ref),
     timeline: detail.timeline.slice(0, ANALYST_LIMITS.timelinePerSubject).map((event) => ({
       at: event.occurredAt,
-      description: sanitizeText(event.description),
+      description: sanitizeText(event.description, ANALYST_LIMITS.text),
       recorded: event.recorded,
     })),
   };

@@ -30,7 +30,20 @@ import { initLogger } from './logger';
 // under a properly-cased %APPDATA%\ATHOES instead of %APPDATA%\athoes.
 app.setName('ATHOES');
 
-const isDev = !app.isPackaged;
+/**
+ * Whether to load the renderer from the Vite dev server.
+ *
+ * This is an explicit opt-in rather than `!app.isPackaged`, because those are
+ * two different questions. Running from source without the dev server — which
+ * is exactly what `npm start` does, and what anyone who clones the repository
+ * does first — used to be treated as "development" and tried to load
+ * http://localhost:5173, so the window failed with ERR_CONNECTION_REFUSED even
+ * though the renderer had just been built.
+ *
+ * The flag matches the existing `--devtools` convention and works on every
+ * platform without an env-var shim.
+ */
+const useDevServer = !app.isPackaged && process.argv.includes('--dev');
 const API_PORT = 8765;
 
 let mainWindow: BrowserWindow | null = null;
@@ -54,9 +67,11 @@ if (!gotSingleInstanceLock) {
 }
 
 function getDataDir(): string {
-  // Dev mode always runs with cwd = project root (npm run dev / electron .),
-  // so read/write the source desktop/data folder directly rather than dist/.
-  return isDev ? path.join(process.cwd(), 'desktop', 'data') : app.getPath('userData');
+  // Keyed on whether this is an installed build, not on whether the dev
+  // server is running: anything launched from the repository (npm run dev or
+  // npm start) keeps its data in the source tree, where the seed blocklists
+  // already sit, while an installed copy uses %APPDATA%\ATHOES.
+  return app.isPackaged ? app.getPath('userData') : path.join(process.cwd(), 'desktop', 'data');
 }
 
 async function fileExists(p: string): Promise<boolean> {
@@ -70,7 +85,9 @@ async function fileExists(p: string): Promise<boolean> {
 
 /** In a packaged build, seed the user's blocklist files from the bundled defaults on first run. */
 async function seedBlocklists(dataDir: string): Promise<void> {
-  if (isDev) return;
+  // Only an installed build has a resources directory to seed from; running
+  // from source already has the blocklists in desktop/data.
+  if (!app.isPackaged) return;
   const seedDir = path.join(process.resourcesPath, 'seed-data');
   await mkdir(dataDir, { recursive: true });
   for (const file of ['hash-blocklist.json', 'domain-blocklist.json']) {
@@ -103,7 +120,7 @@ function createMainWindow(): BrowserWindow {
 
   win.setMenuBarVisibility(false);
 
-  if (isDev) {
+  if (useDevServer) {
     win.loadURL('http://localhost:5173');
     if (process.argv.includes('--devtools')) {
       win.webContents.openDevTools({ mode: 'detach' });

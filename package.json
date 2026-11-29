@@ -6,7 +6,7 @@
   "scripts": {
     "dev:renderer": "vite",
     "dev:main": "tsc -p desktop/tsconfig.json --watch --preserveWatchOutput",
-    "dev:electron": "wait-on tcp:5173 dist/desktop/main.js && electron . --devtools",
+    "dev:electron": "wait-on tcp:5173 dist/desktop/main.js && electron . --dev --devtools",
     "dev": "concurrently -k -n RENDERER,MAIN,ELECTRON -c blue,green,magenta \"npm:dev:renderer\" \"npm:dev:main\" \"npm:dev:electron\"",
     "copy:assets": "node -e \"require('fs').cpSync('desktop/assets','dist/desktop/assets',{recursive:true})\"",
     "build:main": "tsc -p desktop/tsconfig.json && npm run copy:assets",
@@ -21,6 +21,9 @@
   "author": "ATHOES",
   "license": "ISC",
   "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "dependencies": {
     "chokidar": "^5.0.0",
     "react": "^19.3.0",

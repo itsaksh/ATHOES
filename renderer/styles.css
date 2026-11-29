@@ -1,29 +1,13 @@
-:root {
-  --bg: #f5f7fa;
-  --surface: #ffffff;
-  --border: #e2e8f0;
-  --text: #1a202c;
-  --text-muted: #64748b;
-  --brand: #1a5cff;
-  --brand-dark: #103db8;
-  --danger: #dc2626;
-  --danger-bg: #fef2f2;
-  --warning: #d97706;
-  --warning-bg: #fffbeb;
-  --success: #16a34a;
-  --success-bg: #f0fdf4;
-  --radius: 10px;
-  font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-}
+/* ===========================================================================
+   ATHOES COMPONENT STYLES
+   ---------------------------------------------------------------------------
+   Design tokens, the reset and the shared text roles live in theme.css, which
+   is imported first. Nothing in this file may introduce a raw colour: every
+   value here resolves through a token.
 
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
-}
+   Phase 12 rebuilds these screens stage by stage. Rules below still use the
+   pre-Phase-12 structure and are migrated as each screen is reached.
+   =========================================================================== */
 
 .app {
   display: flex;
@@ -66,7 +50,7 @@ body {
 }
 .pill.protected { background: var(--success-bg); color: var(--success); }
 .pill.paused { background: var(--warning-bg); color: var(--warning); }
-.pill.disconnected { background: #f1f5f9; color: var(--text-muted); }
+.pill.disconnected { background: var(--bg-elevated); color: var(--text-muted); }
 
 .tabs {
   display: flex;
@@ -146,7 +130,7 @@ body {
   border-radius: 999px;
   border: none;
   cursor: pointer;
-  background: #cbd5e1;
+  background: var(--border-strong);
   transition: background 0.15s;
 }
 .switch.on { background: var(--brand); }
@@ -157,10 +141,13 @@ body {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: white;
+  /* Light against the inert track, dark against the lit one, so the
+     knob stays clearly visible in both states rather than only in the
+     one that happens to contrast with a single fixed colour. */
+  background: var(--text-secondary);
   transition: transform 0.15s;
 }
-.switch.on .knob { transform: translateX(18px); }
+.switch.on .knob { transform: translateX(18px); background: var(--brand-ink); }
 
 .list { display: flex; flex-direction: column; gap: 8px; }
 
@@ -176,7 +163,7 @@ body {
 
 .row.highlighted {
   border-color: var(--brand);
-  box-shadow: 0 0 0 2px rgba(26, 92, 255, 0.15);
+  box-shadow: 0 0 0 2px var(--brand-soft);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -187,7 +174,7 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.row .meta { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+.row .meta { margin-top: var(--space-xs); }
 .row .reasons { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
 
 /* ── Phase 7: investigation view ─────────────────────────────────────── */
@@ -211,7 +198,7 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--brand-primary);
 }
 .timeline-time {
   color: var(--text-muted);
@@ -298,10 +285,10 @@ button.action {
   font-size: 12px;
   font-weight: 600;
 }
-button.action:hover { background: #f1f5f9; }
-button.action.primary { background: var(--brand); border-color: var(--brand); color: white; }
+button.action:hover { background: var(--bg-hover); }
+button.action.primary { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--brand-ink); }
 button.action.primary:hover { background: var(--brand-dark); }
-button.action.danger { color: var(--danger); border-color: #fecaca; }
+button.action.danger { color: var(--danger); border-color: var(--danger-border); }
 
 .empty {
   color: var(--text-muted);
@@ -332,26 +319,47 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   color: var(--text-muted);
 }
 .chip.active {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: white;
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--brand-ink);
 }
 
 .search-input {
   flex: 1;
   min-width: 180px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  font-size: 13px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-normal);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  font-size: var(--text-caption-size);
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.search-input:hover {
+  border-color: var(--border-strong);
+}
+
+.search-input:focus {
+  border-color: var(--brand-border);
 }
 
 .sort-select {
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  font-size: 13px;
-  background: var(--surface);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-normal);
+  font-size: var(--text-caption-size);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+}
+
+.sort-select option {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
 }
 
 .row-button {
@@ -362,7 +370,7 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   cursor: pointer;
   background: var(--surface);
 }
-.row-button:hover { background: #f8fafc; }
+.row-button:hover { background: var(--bg-hover); }
 
 .row-tall .main { flex: 1; }
 
@@ -388,17 +396,17 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   white-space: nowrap;
 }
 .risk-pill.clean { background: var(--success-bg); color: var(--success); }
-.risk-pill.low_risk { background: #eef2ff; color: #4338ca; }
+.risk-pill.low_risk { background: var(--info-soft); color: var(--info); }
 .risk-pill.suspicious { background: var(--warning-bg); color: var(--warning); }
-.risk-pill.high_risk { background: #ffedd5; color: #c2410c; }
+.risk-pill.high_risk { background: var(--warning-soft); color: var(--warning); }
 .risk-pill.malicious { background: var(--danger-bg); color: var(--danger); }
-.risk-pill.unknown { background: #f1f5f9; color: var(--text-muted); }
+.risk-pill.unknown { background: var(--unknown-soft); color: var(--unknown); }
 
 .progress-indeterminate {
   margin-top: 12px;
   height: 4px;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: var(--border-normal);
   overflow: hidden;
 }
 .progress-bar {
@@ -423,7 +431,7 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
 .hash-value {
   font-family: 'Cascadia Code', Consolas, monospace;
   font-size: 11px;
-  background: #f1f5f9;
+  background: var(--bg-elevated);
   padding: 4px 8px;
   border-radius: 6px;
   word-break: break-all;
@@ -433,7 +441,7 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
 .detail-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: var(--bg-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -449,7 +457,7 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   width: 100%;
   max-height: 85vh;
   overflow-y: auto;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+  box-shadow: var(--shadow-elevated);
 }
 
 .detail-header {
@@ -501,19 +509,19 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  background: #f1f5f9;
+  background: var(--bg-elevated);
   color: var(--text-muted);
 }
 .evidence-strength.confirmed { background: var(--danger-bg); color: var(--danger); }
 .evidence-strength.medium { background: var(--warning-bg); color: var(--warning); }
-.evidence-strength.weak { background: #eef2ff; color: #4338ca; }
+.evidence-strength.weak { background: var(--info-soft); color: var(--info); }
 .evidence-message { color: var(--text); }
 
 .empty.small { padding: 12px; font-size: 12px; }
 
 .pairing-token {
   font-family: 'Cascadia Code', Consolas, monospace;
-  background: #f1f5f9;
+  background: var(--bg-elevated);
   padding: 10px 12px;
   border-radius: 8px;
   word-break: break-all;
@@ -537,14 +545,15 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
 
 .toast {
   position: fixed;
-  bottom: 20px;
-  right: 20px;
-  background: var(--text);
-  color: white;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 13px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  bottom: var(--space-xl);
+  right: var(--space-xl);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-normal);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  font-size: var(--text-caption-size);
+  box-shadow: var(--shadow-elevated);
 }
 
 /* ── Phase 9: security analytics ─────────────────────────────────────── */
@@ -588,9 +597,9 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   min-width: 2px;
 }
 .bar-fill.risk-clean { background: var(--success); }
-.bar-fill.risk-low_risk { background: #60a5fa; }
+.bar-fill.risk-low_risk { background: var(--info); }
 .bar-fill.risk-suspicious { background: var(--warning); }
-.bar-fill.risk-high_risk { background: #fb923c; }
+.bar-fill.risk-high_risk { background: var(--warning); }
 .bar-fill.risk-malicious { background: var(--danger); }
 .bar-fill.risk-unknown { background: var(--text-muted); }
 .bar-count { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 28px; text-align: right; }
@@ -624,17 +633,6 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   margin-top: 24px;
 }
 
-/* Secondary text inside the analyst panels.
-   Elsewhere in the app `.meta` is only ever styled as `.row .meta`, so a
-   `.meta` span outside a row inherits body text: same size, same colour. In a
-   recommendation that put the detail line immediately under its label in
-   identical type, and the two read as a single run-on sentence. */
-.analyst .meta {
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 .analyst-ask {
   display: flex;
   gap: 10px;
@@ -649,7 +647,7 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   font-size: 13px;
   font-family: inherit;
   color: var(--text);
-  background: #fff;
+  background: var(--text-primary);
 }
 
 .analyst-input:focus {
@@ -712,7 +710,7 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
   font-size: 11px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: #eef2ff;
+  background: var(--brand-soft);
   color: var(--brand);
   flex-shrink: 0;
 }
@@ -793,12 +791,6 @@ button.action.danger { color: var(--danger); border-color: #fecaca; }
    Uses the existing ATHOES visual system. Tables and findings only; the
    premium visual overhaul is Phase 12.
    --------------------------------------------------------------------------- */
-
-.reports .meta {
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
 
 .report-section {
   margin-bottom: 20px;

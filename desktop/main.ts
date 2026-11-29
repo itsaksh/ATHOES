@@ -88,7 +88,10 @@ function createMainWindow(): BrowserWindow {
     minWidth: 860,
     minHeight: 600,
     title: 'ATHOES',
-    backgroundColor: '#f5f7fa',
+    // Matches --bg-app. Without it Electron paints the window white
+    // before the renderer's first frame, which reads as a flash on
+    // every launch.
+    backgroundColor: '#0b0f14',
     icon: path.join(__dirname, 'assets', 'icon-256.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

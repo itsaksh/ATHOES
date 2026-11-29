@@ -1,0 +1,417 @@
+/* ===========================================================================
+   ATHOES DESIGN SYSTEM
+   ---------------------------------------------------------------------------
+   The single source of truth for every colour, size, radius, shadow and
+   duration in the application. Nothing outside this file may introduce a raw
+   colour or an arbitrary measurement.
+
+   ── The design thesis ────────────────────────────────────────────────────
+   ATHOES does not guess. It reports what it checked, cites the evidence, and
+   says plainly when it does not know. The visual language encodes CERTAINTY,
+   not menace: this is precision instrumentation, not a hacker console.
+
+   Three rules follow from that, and they are what keep this from becoming a
+   generic dark theme:
+
+     1. BRAND CYAN MEANS "YOU CAN ACT ON THIS".
+        Cyan marks interactive and selected things. It is never decoration,
+        never a background wash, never a gradient for its own sake.
+
+     2. SEMANTIC COLOUR BELONGS TO SECURITY STATE ALONE.
+        Green, amber and red never appear in chrome, borders, headings or
+        hover states. When the user sees red, it is because ATHOES found
+        something — not because a designer liked the contrast.
+
+     3. STATE IS NEVER CARRIED BY COLOUR ALONE.
+        Every security state also has a shape: a solid rail for a recorded
+        verdict, a DASHED rail for one that was derived or could not be
+        established. Colour-blind users and printed reports lose nothing.
+   =========================================================================== */
+
+:root {
+  /* ── Surfaces ──────────────────────────────────────────────────────────
+     A near-black blue-charcoal foundation with graphite surfaces above it.
+     Elevation is built from lightness plus a hairline, not from heavy
+     shadows, so panels stay crisp at 125% and 150% display scaling. */
+  --bg-app: #0b0f14;
+  --bg-sidebar: #0e1319;
+  --bg-surface: #141a22;
+  --bg-elevated: #1a222c;
+  --bg-hover: #1f2832;
+  --bg-selected: #14202b;
+  --bg-inset: #0d1218;
+  --bg-scrim: rgba(5, 8, 11, 0.72);
+
+  /* ── Borders ───────────────────────────────────────────────────────────
+     Hairlines carry the structure. On a dark ground a 6% white line reads as
+     a precise edge where a grey border would read as a smudge. */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-normal: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-active: rgba(34, 211, 238, 0.32);
+
+  /* ── Text ──────────────────────────────────────────────────────────────
+     Four steps, each with a job. `muted` is deliberately lighter than a
+     typical dark-theme tertiary so 12px captions still clear 4.5:1. */
+  --text-primary: #e6edf5;
+  --text-secondary: #9fb0c3;
+  --text-muted: #7d8fa3;
+  --text-disabled: #55677a;
+  --text-inverse: #05080b;
+
+  /* ── Brand ─────────────────────────────────────────────────────────────
+     One accent, used sparingly. See rule 1 above. */
+  --brand-primary: #22d3ee;
+  --brand-hover: #67e8f9;
+  --brand-pressed: #0fb9d4;
+  --brand-soft: rgba(34, 211, 238, 0.12);
+  --brand-softer: rgba(34, 211, 238, 0.06);
+  --brand-border: rgba(34, 211, 238, 0.32);
+  --brand-glow: rgba(34, 211, 238, 0.28);
+  --brand-ink: #05080b;
+
+  /* ── Semantic: security state only ─────────────────────────────────────
+     Mapped to the Risk Engine's five levels plus the honest sixth case.
+     These values never appear in application chrome. */
+  --safe: #34d399;
+  --safe-soft: rgba(52, 211, 153, 0.12);
+  --safe-border: rgba(52, 211, 153, 0.3);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --warning-border: rgba(251, 191, 36, 0.3);
+
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-border: rgba(248, 113, 113, 0.32);
+
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.12);
+  --info-border: rgba(96, 165, 250, 0.3);
+
+  /* UNKNOWN is a first-class state, not a missing value: it means ATHOES
+     declined to assess rather than failed to. It gets `info` plus a dashed
+     rail so it can never be mistaken for CLEAN. */
+  --unknown: var(--info);
+  --unknown-soft: var(--info-soft);
+  --unknown-border: var(--info-border);
+
+  /* ── Typography ────────────────────────────────────────────────────────
+     Segoe UI Variable ships with Windows 11 and Segoe UI with everything
+     older, so ATHOES looks native on its target OS with no font download,
+     no bundled asset and no change to the strict Content-Security-Policy.
+     Cascadia Mono / Consolas do the same job for data. */
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-data: 'Cascadia Mono', Consolas, 'Segoe UI Mono', ui-monospace, monospace;
+
+  --text-display-size: 30px;
+  --text-display-height: 1.15;
+  --text-display-weight: 650;
+  --text-display-spacing: -0.02em;
+
+  --text-title-size: 20px;
+  --text-title-height: 1.25;
+  --text-title-weight: 620;
+  --text-title-spacing: -0.01em;
+
+  --text-section-size: 14px;
+  --text-section-height: 1.3;
+  --text-section-weight: 600;
+  --text-section-spacing: 0.01em;
+
+  --text-body-size: 13.5px;
+  --text-body-height: 1.55;
+  --text-body-weight: 400;
+
+  --text-caption-size: 12px;
+  --text-caption-height: 1.45;
+  --text-caption-weight: 450;
+
+  --text-label-size: 11px;
+  --text-label-height: 1.2;
+  --text-label-weight: 600;
+  --text-label-spacing: 0.06em;
+
+  --text-data-size: 12.5px;
+  --text-data-height: 1.45;
+
+  /* ── Spacing: a 4px grid, and nothing between the steps ────────────────*/
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+
+  /* ── Radius: four steps ────────────────────────────────────────────────*/
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* ── Elevation ─────────────────────────────────────────────────────────
+     Restrained. Depth comes mostly from surface lightness; shadow only
+     separates things that genuinely float. */
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 0 1px var(--brand-border), 0 0 24px var(--brand-glow);
+
+  /* ── Motion ────────────────────────────────────────────────────────────
+     Fast enough to feel responsive, never long enough to wait for. */
+  --motion-fast: 120ms;
+  --motion-normal: 200ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── Layout ────────────────────────────────────────────────────────────*/
+  --sidebar-width: 240px;
+  --titlebar-height: 40px;
+  --content-max: 1280px;
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--brand-primary);
+
+  /* ── Stacking ──────────────────────────────────────────────────────────*/
+  --z-base: 1;
+  --z-sticky: 10;
+  --z-overlay: 100;
+  --z-toast: 200;
+}
+
+/* ===========================================================================
+   COMPATIBILITY ALIASES  —  TEMPORARY, REMOVED BY STAGE 9
+   ---------------------------------------------------------------------------
+   Phase 12 migrates the interface one stage at a time. These map the original
+   token names onto the new system so screens that have not been rebuilt yet
+   pick up the ATHOES palette without being redesigned ahead of their stage.
+
+   Every one of these disappears as its screens are rebuilt. Nothing new may
+   be written against them.
+   =========================================================================== */
+:root {
+  --bg: var(--bg-app);
+  --surface: var(--bg-surface);
+  --border: var(--border-normal);
+  --text: var(--text-primary);
+  --brand: var(--brand-primary);
+  --brand-dark: var(--brand-pressed);
+  --danger-bg: var(--danger-soft);
+  --warning-bg: var(--warning-soft);
+  --success: var(--safe);
+  --success-bg: var(--safe-soft);
+  --radius: var(--radius-md);
+
+  /* The Phase 7 timeline referenced `--accent`, which was never defined, so
+     its markers rendered with no colour at all. It means the brand accent. */
+  --accent: var(--brand-primary);
+}
+
+/* ===========================================================================
+   RESET AND BASE
+   =========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-height);
+  /* Dark text on a dark ground benefits from lighter stem weights. */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* A security tool is read, not skimmed; never let the OS inflate it. */
+  text-size-adjust: none;
+}
+
+/* Desktop chrome, not a web page: the shell owns scrolling, and dragging a
+   selection across the navigation is a web behaviour that makes a desktop
+   application feel like a page in a frame. */
+body {
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Content is real information the user may need to copy — file names, paths,
+   hashes, report text — so selection is restored wherever findings live,
+   rather than allowlisted element by element. */
+.content,
+code,
+kbd,
+samp,
+pre,
+input,
+textarea,
+[data-selectable] {
+  user-select: text;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+figure {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  color: var(--text-disabled);
+}
+
+a {
+  color: var(--brand-primary);
+  text-decoration: none;
+}
+
+/* Numbers in a security tool are compared, not read as prose: tabular
+   figures keep columns of counts, scores and sizes vertically aligned. */
+code,
+.mono,
+[data-numeric] {
+  font-family: var(--font-data);
+  font-size: var(--text-data-size);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* ===========================================================================
+   SHARED TEXT ROLES
+   ---------------------------------------------------------------------------
+   `.meta` previously existed only as `.row .meta`, so the same class rendered
+   as full-size body text everywhere outside an activity row — which is why
+   secondary lines on Analytics, Reports and the Analyst ran together with the
+   headings above them. It is a global role now, defined once.
+   =========================================================================== */
+
+.meta {
+  color: var(--text-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-height);
+}
+
+.label-text {
+  color: var(--text-muted);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-height);
+  letter-spacing: var(--text-label-spacing);
+  text-transform: uppercase;
+}
+
+/* ===========================================================================
+   FOCUS
+   ---------------------------------------------------------------------------
+   The application had two focus rules in nine hundred lines of CSS, which
+   made it effectively unusable by keyboard. Every interactive element gets a
+   visible ring; `:focus-visible` keeps it off mouse clicks.
+   =========================================================================== */
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+/* ===========================================================================
+   SCROLLBARS
+   ---------------------------------------------------------------------------
+   Windows' default light scrollbar on a dark surface is the single most
+   obvious tell of a web page wearing a desktop costume.
+   =========================================================================== */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-normal);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::selection {
+  background: var(--brand-soft);
+  color: var(--text-primary);
+}
+
+/* ===========================================================================
+   MOTION PREFERENCES
+   ---------------------------------------------------------------------------
+   Honoured globally rather than per-component, so no future animation can
+   forget it.
+   =========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ===========================================================================
+   FORCED COLOURS
+   ---------------------------------------------------------------------------
+   Windows High Contrast replaces the palette entirely. Security state must
+   survive that, so borders are restored where colour previously carried the
+   meaning.
+   =========================================================================== */
+
+@media (forced-colors: active) {
+  .risk-pill,
+  .badge,
+  .chip,
+  button.action {
+    border: 1px solid CanvasText;
+  }
+}

@@ -31,7 +31,7 @@ Platform    Windows 11 / 10
 - [Project structure](#project-structure)
 - [Development](#development)
 - [Strengths](#strengths)
-- [Limitations](#limitations-read-this-one)
+- [Limitations](#limitations--read-this-one)
 - [Roadmap](#roadmap)
 - [Disclaimer](#disclaimer)
 

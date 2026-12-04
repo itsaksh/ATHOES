@@ -17,6 +17,11 @@ extraResources:
     filter:
       - hash-blocklist.json
       - domain-blocklist.json
+  # The Chrome extension ships inside the install directory so a person who
+  # installs from the .exe has something to "Load unpacked" without cloning the
+  # repository. It lands at <install dir>\resources\extension.
+  - from: extension
+    to: extension
 
 asar: true
 

@@ -22,7 +22,8 @@ Platform    Windows 11 / 10
 - [What ATHOES actually is](#what-athoes-actually-is)
 - [The design thesis](#the-design-thesis)
 - [Features](#features)
-- [Quick start](#quick-start)
+- [Screenshots](#screenshots)
+- [Install](#install)
 - [Installing the Chrome extension](#installing-the-chrome-extension)
 - [Trying it safely](#trying-it-safely)
 - [Architecture](#architecture)
@@ -154,10 +155,37 @@ the renderer never supplies file content or a path.
 
 ---
 
-## Quick start
+## Install
 
-**Requirements:** Windows 10/11, **Node.js 22.5 or newer** (the store uses
-`node:sqlite`, which lands in 22.5), and Git.
+There are two ways to get ATHOES. **Most people want the installer.**
+
+### Option 1 — Windows installer (no setup needed)
+
+1. Go to the **[Releases page](https://github.com/itsaksh/ATHOES/releases/latest)**
+   and download **`ATHOES-Setup.exe`**
+   ([direct download](https://github.com/itsaksh/ATHOES/releases/latest/download/ATHOES-Setup.exe)).
+2. Double-click it and follow the installer. It installs for your user account
+   only, so it does not ask for administrator rights. You can change the install
+   folder, and it adds a Desktop and Start Menu shortcut.
+3. Launch **ATHOES** from the shortcut.
+
+> **Windows may show "Windows protected your PC".** The installer is not
+> code-signed (a signing certificate costs money and this is a free project), so
+> SmartScreen warns about any unsigned app. Click **More info**, then
+> **Run anyway**. You can inspect the full source in this repository, or build
+> the installer yourself (see below) if you would rather not trust a download.
+
+Nothing else is required. You do **not** need Node.js, Git or npm.
+
+ATHOES keeps running in the system tray when you close the window, so it keeps
+protecting your Downloads folder. Right-click the tray icon and choose **Quit ATHOES** to exit completely.
+
+### Option 2 — Clone and run from source
+
+For developers, or if you want to read and change the code.
+
+**Requirements:** Windows 10/11, [Node.js](https://nodejs.org) **22.5 or newer**
+(the store uses `node:sqlite`), and Git.
 
 ```bash
 git clone https://github.com/itsaksh/ATHOES.git
@@ -166,25 +194,35 @@ npm install
 npm start
 ```
 
-`npm start` builds the renderer and main process, then launches the desktop app.
-On first run ATHOES creates its SQLite database, seeds the threat-intelligence
-indicators and generates a pairing token for the browser extension.
+`npm start` builds everything and launches the app. On first run ATHOES creates
+its database, seeds the threat-intelligence indicators and generates a pairing
+token for the browser extension.
 
-### Other commands
+To build the installer yourself:
+
+```bash
+npm run dist:win
+```
+
+The result is `release/ATHOES-Setup.exe`.
 
 | Command | What it does |
 |---|---|
 | `npm start` | Build and run the app |
-| `npm run dev` | Dev mode — Vite HMR, TypeScript watch, DevTools |
-| `npm test` | Run the full suite (640 tests) |
-| `npm run build` | Build main process and renderer |
-| `npm run dist:win` | Build a Windows NSIS installer |
+| `npm run dev` | Dev mode: Vite hot reload, TypeScript watch, DevTools |
+| `npm test` | Run the full test suite (640+ tests) |
+| `npm run build` | Build the main process and the renderer |
+| `npm run dist:win` | Build the Windows installer |
 
 ### Where your data lives
 
-Running from source, everything stays in `desktop/data/` inside the repository.
-An installed build uses `%APPDATA%\ATHOES`. Either way the database, quarantine
-store and pairing token are **gitignored** and never leave your machine.
+| How you run it | Data folder |
+|---|---|
+| Installed with the installer | `%APPDATA%\ATHOES` |
+| Cloned, `npm start` / `npm run dev` | `desktop/data/` inside the repository |
+
+Either way the database, quarantine store and pairing token stay on your
+machine and are never uploaded.
 
 ---
 
@@ -192,26 +230,34 @@ store and pairing token are **gitignored** and never leave your machine.
 
 Web protection needs the extension paired with the running desktop app.
 
-**1.** Start ATHOES (`npm start`) and leave it running — the extension talks to
-it on `127.0.0.1:8765`.
+**1.** Start ATHOES and leave it running. The extension talks to it on
+`127.0.0.1:8765`.
 
 **2.** Open `chrome://extensions` and switch on **Developer mode** (top right).
 
-**3.** Click **Load unpacked** and select the `extension/` folder from this
-repository.
+**3.** Click **Load unpacked** and pick the extension folder:
 
-**4.** In ATHOES, go to **Settings → Chrome extension pairing** and copy the
-pairing token.
+| If you installed with the installer | Pick this folder |
+|---|---|
+| Default location | `%LOCALAPPDATA%\Programs\ATHOES\resources\extension` |
+| A different install folder | `<your install folder>\resources\extension` |
+| If you cloned the repo | the `extension/` folder in the repository |
 
-**5.** Click the ATHOES extension icon in Chrome, paste the token, leave the
-port at `8765`, and press **Pair**.
+**4.** In ATHOES, open **Settings**, find **Chrome extension pairing**, and click
+**Copy token**.
 
-The popup then shows live protection status and recently blocked sites. If it
-reports that ATHOES is not responding, the desktop app is not running — start it
-and press **Retry**.
+**5.** Click the ATHOES icon in Chrome's toolbar (pin it from the puzzle-piece
+menu if you do not see it), paste the token, leave the port at `8765`, and press
+**Pair**.
 
-> The extension requests `host_permissions` for `http://127.0.0.1/*` only. It
-> cannot talk to any other host.
+The popup then shows protection status and recently blocked sites. If it says
+ATHOES is not responding, the desktop app is not running. Start it and press
+**Retry**.
+
+> The extension asks for access to `http://127.0.0.1/*` only. It cannot talk to
+> any other host. It is loaded unpacked, so it is not on the Chrome Web Store.
+> It is a standard Manifest V3 extension and was developed and tested in Google
+> Chrome; other Chromium browsers should work but have not been tested.
 
 ---
 
@@ -230,6 +276,41 @@ X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*
 Your existing antivirus will likely grab it first — that is the test working as
 designed. You can also use **Settings → Scan a file** to scan anything manually,
 which is read-only and never opens or executes the file.
+
+---
+
+## Screenshots
+
+All screenshots use made-up demo data: invented file names, `.example`
+hostnames and a "Demo" user. No real files or browsing are shown.
+
+**Dashboard** — what ATHOES scanned and what it found
+
+![Dashboard](docs/screenshots/01-dashboard.png)
+
+**File Safety Center** — every scanned file with its risk level, searchable and filterable
+
+![File Safety Center](docs/screenshots/02-files.png)
+
+**Investigation** — the evidence and timeline behind a verdict
+
+![Investigation](docs/screenshots/03-investigation.png)
+
+**Analytics** — risk distribution and activity over time
+
+![Analytics](docs/screenshots/04-analytics.png)
+
+**Reports** — five report types, exportable to Markdown or JSON
+
+![Reports](docs/screenshots/05-reports.png)
+
+**AI Analyst** — plain-language explanations, fully offline
+
+![AI Analyst](docs/screenshots/06-ai-analyst.png)
+
+**Quarantine** — isolated files, restore or delete
+
+![Quarantine](docs/screenshots/07-quarantine.png)
 
 ---
 

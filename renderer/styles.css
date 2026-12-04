@@ -641,18 +641,29 @@ button.action.danger { color: var(--danger); border-color: var(--danger-border);
 
 .analyst-input {
   flex: 1;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 13px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border-normal);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size);
   font-family: inherit;
-  color: var(--text);
-  background: var(--text-primary);
+  color: var(--text-primary);
+  /* An inset surface, like the other inputs. This was previously a light
+     token, which put light text on a light box on a dark page. */
+  background: var(--bg-inset);
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.analyst-input::placeholder {
+  color: var(--text-muted);
+}
+
+.analyst-input:hover {
+  border-color: var(--border-strong);
 }
 
 .analyst-input:focus {
   outline: none;
-  border-color: var(--brand);
+  border-color: var(--brand-border);
 }
 
 .analyst-result {

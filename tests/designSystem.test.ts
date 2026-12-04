@@ -119,7 +119,22 @@ describe('no stylesheet outside theme.css introduces a raw value', () => {
       const rule = block.slice(0, block.indexOf('}'));
       expect(/background:/.test(rule), `${selector} must set a background`).toBe(true);
       expect(/color:/.test(rule), `${selector} must set a text colour`).toBe(true);
+      // Having *a* background is not enough. The analyst input once resolved
+      // to the light text token, which put light text on a light box on a
+      // dark page and made anything typed into it unreadable. Inputs must sit
+      // on a dark surface token.
+      expect(/background:\s*var\(--bg-[a-z]+\)/.test(rule), `${selector} must use a --bg-* surface token`).toBe(true);
     }
+  });
+
+  it('never paints a surface with a text token', () => {
+    // --text-* tokens are light on this theme; using one as a background makes
+    // a pale box. The only legitimate light fills are two small shapes, not
+    // surfaces: the switch knob (.switch .knob) and the "unknown" segment of
+    // the risk chart (.bar-fill.risk-unknown). A third means a panel or an
+    // input has gone pale.
+    const lightFills = (styles.match(/background:\s*var\(--text-(?:primary|secondary|muted)\)/g) || []).length;
+    expect(lightFills).toBeLessThanOrEqual(2);
   });
 });
 
